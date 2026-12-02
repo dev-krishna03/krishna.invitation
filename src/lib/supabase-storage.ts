@@ -71,12 +71,16 @@ export async function uploadGuestWishPhoto({
     }
   }
 
-  // Fallback to local storage in public/uploads/guest-wishes
-  const localDir = path.join(process.cwd(), "public", "uploads", "guest-wishes", invitationId);
-  fs.mkdirSync(localDir, { recursive: true });
-  const localFileName = `${Date.now()}-${uniqueSuffix()}.${ext}`;
-  const localFilePath = path.join(localDir, localFileName);
-  fs.writeFileSync(localFilePath, buffer);
-
-  return `/uploads/guest-wishes/${invitationId}/${localFileName}`;
+  // Fallback to local storage or inline Data URL on read-only serverless (Vercel)
+  try {
+    if (process.env.VERCEL === "1") throw new Error("Read-only serverless FS");
+    const localDir = path.join(process.cwd(), "public", "uploads", "guest-wishes", invitationId);
+    fs.mkdirSync(localDir, { recursive: true });
+    const localFileName = `${Date.now()}-${uniqueSuffix()}.${ext}`;
+    const localFilePath = path.join(localDir, localFileName);
+    fs.writeFileSync(localFilePath, buffer);
+    return `/uploads/guest-wishes/${invitationId}/${localFileName}`;
+  } catch {
+    return `data:${mimeType};base64,${buffer.toString("base64")}`;
+  }
 }

@@ -156,11 +156,18 @@ export function InteractiveTemplatePreview({
         {/* Right: Try editing */}
         <div className="flex items-center gap-2">
           <Link
+            href={`/editor?template=${slug}`}
+            className="flex items-center gap-1.5 rounded-full bg-[#6520EE] hover:bg-[#5213D2] px-4 py-1.5 text-xs font-bold text-white transition-all shadow-xs"
+          >
+            <Sparkles className="h-3.5 w-3.5" />
+            <span>Open Studio Editor</span>
+          </Link>
+          <Link
             href={`/dashboard/create?template=${slug}`}
-            className="flex items-center gap-1.5 rounded-full border border-rose-300 bg-white/90 px-4 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-50 transition-all shadow-xs"
+            className="hidden sm:flex items-center gap-1.5 rounded-full border border-rose-300 bg-white/90 px-4 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-50 transition-all shadow-xs"
           >
             <Edit3 className="h-3.5 w-3.5" />
-            <span>Try editing</span>
+            <span>Create Invite</span>
           </Link>
         </div>
       </header>

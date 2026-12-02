@@ -107,12 +107,16 @@ export async function uploadElementFile({
     }
   }
 
-  // Fallback to local persistent storage: public/uploads/elements/<userId>/
-  const localDir = path.join(process.cwd(), "public", "uploads", "elements", userId);
-  fs.mkdirSync(localDir, { recursive: true });
-  const localFileName = `${Date.now()}-${uniqueSuffix()}.${ext}`;
-  const localFilePath = path.join(localDir, localFileName);
-  fs.writeFileSync(localFilePath, buffer);
-
-  return `/uploads/elements/${userId}/${localFileName}`;
+  // Fallback to local persistent storage or inline Data URL on read-only serverless (Vercel)
+  try {
+    if (process.env.VERCEL === "1") throw new Error("Read-only serverless FS");
+    const localDir = path.join(process.cwd(), "public", "uploads", "elements", userId);
+    fs.mkdirSync(localDir, { recursive: true });
+    const localFileName = `${Date.now()}-${uniqueSuffix()}.${ext}`;
+    const localFilePath = path.join(localDir, localFileName);
+    fs.writeFileSync(localFilePath, buffer);
+    return `/uploads/elements/${userId}/${localFileName}`;
+  } catch {
+    return `data:${mimeType};base64,${buffer.toString("base64")}`;
+  }
 }

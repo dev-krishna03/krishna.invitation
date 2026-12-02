@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { prisma } from "@/lib/prisma";
+import { mintAdminToken, ADMIN_COOKIE } from "@/lib/admin-access";
+import { DEMO_USERS } from "@/lib/demo-data";
 import { z } from "zod";
 
 const Body = z.object({
@@ -17,33 +19,54 @@ export async function POST(req: Request) {
   const { email, password } = parsed.data;
   const normalizedEmail = email.toLowerCase().trim();
 
-  // Check demo credentials
+  // Check demo credentials (Host/Creator, Agency/Company, Super Admin)
   const isDemoHost =
     (normalizedEmail === "demo@krishnaweddings.com" || normalizedEmail === "demo@invites.local") &&
     (password === "krishna2026" || password === "demo1234" || password === "password");
 
+  const isDemoAgency =
+    (normalizedEmail === "agency@krishnaweddings.com" || normalizedEmail === "company@krishnaweddings.com") &&
+    (password === "agency2026" || password === "krishna2026" || password === "demo1234" || password === "password");
+
   const isDemoAdmin =
     (normalizedEmail === "admin@krishnaweddings.com" || normalizedEmail === "admin@invites.local") &&
-    (password === "admin2026" || password === "admin1234" || password === "password");
+    (password === "admin2026" || password === "admin1234" || password === "password" || password === "123456");
 
-  if (isDemoHost || isDemoAdmin) {
-    const targetEmail = isDemoHost ? "demo@krishnaweddings.com" : "admin@krishnaweddings.com";
-    const dbUser = await prisma.user.findFirst({
+  if (isDemoHost || isDemoAgency || isDemoAdmin) {
+    const targetEmail = isDemoAdmin
+      ? "admin@krishnaweddings.com"
+      : isDemoAgency
+        ? "agency@krishnaweddings.com"
+        : "demo@krishnaweddings.com";
+
+    let dbUser = await prisma.user.findFirst({
       where: {
         OR: [
           { email: targetEmail },
-          { email: isDemoHost ? "demo@invites.local" : "admin@invites.local" },
+          {
+            email: isDemoAdmin
+              ? "admin@invites.local"
+              : isDemoAgency
+                ? "agency@krishnaweddings.com"
+                : "demo@invites.local",
+          },
         ],
       },
     });
+
+    if (!dbUser) {
+      dbUser =
+        (DEMO_USERS.find((u) => u.email === targetEmail) as any) ||
+        (DEMO_USERS[0] as any);
+    }
 
     const response = NextResponse.json({
       ok: true,
       user: {
         id: dbUser?.id,
-        email: dbUser?.email,
+        email: dbUser?.email || targetEmail,
         name: dbUser?.name,
-        role: dbUser?.role,
+        role: dbUser?.role || (isDemoAdmin ? "SUPER_ADMIN" : isDemoAgency ? "COMPANY_ADMIN" : "USER"),
       },
     });
 
@@ -56,10 +79,12 @@ export async function POST(req: Request) {
     });
 
     if (isDemoAdmin) {
-      response.cookies.set("krishna_admin", "super-admin-bypass-2026", {
+      response.cookies.set(ADMIN_COOKIE, mintAdminToken(), {
         path: "/",
-        maxAge: 60 * 60 * 24 * 7,
+        maxAge: 8 * 60 * 60,
         sameSite: "lax",
+        httpOnly: true,
+        secure: process.env.NODE_ENV === "production",
       });
     }
 

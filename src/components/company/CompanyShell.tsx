@@ -48,9 +48,13 @@ export function CompanyShell({
   }, [pathname]);
 
   async function handleSignOut() {
-    const supabase = createClient();
-    await supabase.auth.signOut();
+    await fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
+    try {
+      const supabase = createClient();
+      await supabase.auth.signOut();
+    } catch {}
     router.push("/login");
+    router.refresh();
   }
 
   // If in the Invitation Studio Editor, render full-screen without the outer company shell to avoid double headers

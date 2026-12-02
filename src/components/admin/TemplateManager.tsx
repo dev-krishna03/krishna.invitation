@@ -387,6 +387,14 @@ export function TemplateManager({ initialTemplates }: { initialTemplates: Templa
                       <td className="px-4 py-4 text-right">
                         <div className="flex items-center justify-end gap-2">
                           <Link
+                            href={`/krishna/admin/editor?templateId=${t.id}&template=${t.slug}`}
+                            className="flex h-8 items-center gap-1 rounded-lg bg-[#6520EE] hover:bg-[#5213D2] px-2.5 text-[11px] font-bold text-white transition-colors"
+                          >
+                            <Sparkles className="h-3.5 w-3.5" />
+                            <span>Studio</span>
+                          </Link>
+
+                          <Link
                             href={`/try/${t.slug}`}
                             target="_blank"
                             className="flex h-8 items-center gap-1 rounded-lg border border-stone-800 bg-stone-900 px-2.5 text-[11px] font-semibold text-stone-300 hover:border-amber-400/40 hover:text-white transition-colors"

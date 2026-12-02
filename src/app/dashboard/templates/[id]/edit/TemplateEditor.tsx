@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useRef } from "react";
+import Link from "next/link";
 import { motion } from "framer-motion";
 import {
   Store,
@@ -139,8 +140,19 @@ export function TemplateEditor({
       <div className="space-y-6">
         {/* Main Details */}
         <div className="rounded-2xl border border-stone-200 bg-white p-6 shadow-sm">
-          <h1 className="font-serif text-2xl font-bold text-stone-900">Edit Template</h1>
-          <p className="mt-1 text-xs text-stone-500">Metadata that buyers and your invitations will see.</p>
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h1 className="font-serif text-2xl font-bold text-stone-900">Edit Template</h1>
+              <p className="mt-1 text-xs text-stone-500">Metadata that buyers and your invitations will see.</p>
+            </div>
+            <Link
+              href={`/dashboard/templates/${template.id}/studio`}
+              className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#6520EE] hover:bg-[#5213D2] px-4 py-2 text-xs font-bold text-white shadow-sm transition-colors"
+            >
+              <Sparkles className="h-3.5 w-3.5" />
+              <span>Design in Canva Studio</span>
+            </Link>
+          </div>
 
           <div className="mt-5 space-y-4">
             <Field label="Template Name">

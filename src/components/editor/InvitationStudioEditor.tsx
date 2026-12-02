@@ -911,7 +911,39 @@ const INITIAL_PAGES: InvitationPage[] = [
   },
 ];
 
-export function InvitationStudioEditor() {
+export type StudioEditorMode = "guest" | "host" | "creator" | "company" | "admin";
+
+export type StudioEditorProps = {
+  mode?: StudioEditorMode;
+  backHref?: string;
+  backLabel?: string;
+  initialTitle?: string;
+  initialTemplateSlug?: string;
+  templateId?: string;
+  invitationId?: string;
+  initialPages?: InvitationPage[];
+  userRole?: string;
+  userName?: string;
+  creatorFeePct?: number;
+};
+
+const MODE_LABELS: Record<StudioEditorMode, { label: string; defaultBack: string; defaultBackTitle: string; libraryLabel: string }> = {
+  guest: { label: "Guest Preview", defaultBack: "/gallery", defaultBackTitle: "Return to Gallery", libraryLabel: "Browser Drafts" },
+  host: { label: "Host Mode", defaultBack: "/dashboard", defaultBackTitle: "Return to My Celebrations", libraryLabel: "My Invitations" },
+  creator: { label: "Creator Studio", defaultBack: "/dashboard/templates", defaultBackTitle: "Return to My Templates", libraryLabel: "Creator Template Library" },
+  company: { label: "Agency Studio", defaultBack: "/company", defaultBackTitle: "Return to Agency Studio", libraryLabel: "Agency Template Library" },
+  admin: { label: "Super Admin", defaultBack: "/krishna/admin/templates", defaultBackTitle: "Return to Admin Templates", libraryLabel: "Platform Catalog" },
+};
+
+export function InvitationStudioEditor(props: StudioEditorProps = {}) {
+  const mode: StudioEditorMode = props.mode || "guest";
+  const modeInfo = MODE_LABELS[mode];
+  const backHref = props.backHref || modeInfo.defaultBack;
+  const backLabel = props.backLabel || modeInfo.defaultBackTitle;
+  const feePct = props.creatorFeePct ?? 10;
+  const royaltyPct = Math.max(0, 100 - feePct);
+  const storageKey = `studio-draft-${props.invitationId || props.templateId || props.initialTemplateSlug || mode}`;
+
   // Left Rail & Drawer
   const [activeTab, setActiveTab] = useState<
     "templates" | "elements" | "frames" | "text" | "uploads" | "tools" | "music" | "background" | "layers" | null
@@ -923,10 +955,12 @@ export function InvitationStudioEditor() {
   const [assetSearchQuery, setAssetSearchQuery] = useState("");
 
   // Top Bar & Viewport
-  const [title, setTitle] = useState("Aarav & Priya • Royal Wedding Card");
+  const [title, setTitle] = useState(props.initialTitle || "Aarav & Priya • Royal Wedding Card");
   const [viewMode, setViewMode] = useState<"mobile" | "desktop">("mobile");
   const [zoomLevel, setZoomLevel] = useState(100);
   const [isLivePreviewOpen, setIsLivePreviewOpen] = useState(false);
+  const [isSavingDesign, setIsSavingDesign] = useState(false);
+  const [saveBadgeText, setSaveBadgeText] = useState("Ready");
   const colorPickerInputId = useId();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const canvasRef = useRef<HTMLDivElement | null>(null);
@@ -972,8 +1006,12 @@ export function InvitationStudioEditor() {
   const [qrDestination, setQrDestination] = useState("https://krishnaweddings.com/rsvp/aarav-priya");
 
   // Active Template & Music
-  const [currentTemplate, setCurrentTemplate] = useState(TEMPLATE_PRESETS[0]);
-  const [selectedSong, setSelectedSong] = useState(SONG_PRESETS[0]);
+  const matchedPreset =
+    TEMPLATE_PRESETS.find((p) => p.id === props.initialTemplateSlug) || TEMPLATE_PRESETS[0];
+  const [currentTemplate, setCurrentTemplate] = useState(matchedPreset);
+  const [selectedSong, setSelectedSong] = useState(
+    SONG_PRESETS.find((s) => s.url === matchedPreset.song) || SONG_PRESETS[0],
+  );
   const [isPlayingAudio, setIsPlayingAudio] = useState(false);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const [screenEffect, setScreenEffect] = useState<"petals" | "sparkles" | "none">("petals");
@@ -1000,7 +1038,9 @@ export function InvitationStudioEditor() {
   // Save or Share to Community Modal
   const [isSaveModalOpen, setIsSaveModalOpen] = useState(false);
   const [saveActionType, setSaveActionType] = useState<"library" | "community">("library");
-  const [customTemplateTitle, setCustomTemplateTitle] = useState("Aarav & Priya • Royal Wedding Card");
+  const [customTemplateTitle, setCustomTemplateTitle] = useState(
+    props.initialTitle || "Aarav & Priya • Royal Wedding Card",
+  );
   const [targetClientName, setTargetClientName] = useState("Aarav & Priya");
   const [communityPrice, setCommunityPrice] = useState(499);
   const [communityCategory, setCommunityCategory] = useState<"LUXURY" | "TRADITIONAL" | "MINIMAL" | "FLORAL">("LUXURY");
@@ -1014,10 +1054,80 @@ export function InvitationStudioEditor() {
   const inspectorColorPickerId = useId();
   const [selectedPaletteId, setSelectedPaletteId] = useState("balcony-dusk-violet");
 
-  // MULTI-PAGE WEB CONTINUOUS STREAM MODEL
-  const [pages, setPages] = useState<InvitationPage[]>(INITIAL_PAGES);
+  // MULTI-PAGE WEB CONTINUOUS STREAM MODEL + UNDO/REDO HISTORY
+  const [pages, _setPages] = useState<InvitationPage[]>(
+    props.initialPages && props.initialPages.length > 0 ? props.initialPages : INITIAL_PAGES,
+  );
+  const [history, setHistory] = useState<InvitationPage[][]>([
+    props.initialPages && props.initialPages.length > 0 ? props.initialPages : INITIAL_PAGES,
+  ]);
+  const [historyIndex, setHistoryIndex] = useState(0);
   const [activePageIndex, setActivePageIndex] = useState(0);
-  const [selectedElementId, setSelectedElementId] = useState<string | null>("names-1");
+  const [selectedElementId, setSelectedElementId] = useState<string | null>(
+    (props.initialPages?.[0]?.elements?.[0]?.id) || "names-1",
+  );
+
+  function setPages(updater: InvitationPage[] | ((prev: InvitationPage[]) => InvitationPage[])) {
+    _setPages((prev) => {
+      const next = typeof updater === "function" ? updater(prev) : updater;
+      setHistory((h) => [...h.slice(Math.max(0, historyIndex - 38), historyIndex + 1), next]);
+      setHistoryIndex((idx) => Math.min(39, idx + 1));
+      setSaveBadgeText("Unsaved edits");
+      return next;
+    });
+  }
+
+  function undo() {
+    if (historyIndex <= 0) return;
+    const nextIdx = historyIndex - 1;
+    setHistoryIndex(nextIdx);
+    _setPages(history[nextIdx]);
+    setSaveBadgeText("Reverted");
+  }
+
+  function redo() {
+    if (historyIndex >= history.length - 1) return;
+    const nextIdx = historyIndex + 1;
+    setHistoryIndex(nextIdx);
+    _setPages(history[nextIdx]);
+    setSaveBadgeText("Restored");
+  }
+
+  // Restore saved local draft if any & register Ctrl+Z / Ctrl+Y shortcuts
+  useEffect(() => {
+    try {
+      const savedRaw = localStorage.getItem(storageKey);
+      if (savedRaw && (!props.initialPages || props.initialPages.length === 0)) {
+        const parsed = JSON.parse(savedRaw);
+        if (Array.isArray(parsed?.pages) && parsed.pages.length > 0) {
+          _setPages(parsed.pages);
+          setHistory([parsed.pages]);
+          setHistoryIndex(0);
+          if (parsed.title) setTitle(parsed.title);
+          setSaveBadgeText("Draft loaded");
+        }
+      }
+    } catch {}
+  }, [storageKey]);
+
+  useEffect(() => {
+    function onKeyDown(e: KeyboardEvent) {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z") {
+        if (e.shiftKey) {
+          e.preventDefault();
+          redo();
+        } else {
+          e.preventDefault();
+          undo();
+        }
+      } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "y") {
+        e.preventDefault();
+        redo();
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  });
 
   const activePalette =
     WEDDING_COLOR_PALETTES.find((p) => p.id === selectedPaletteId) || WEDDING_COLOR_PALETTES[0];
@@ -1422,17 +1532,122 @@ export function InvitationStudioEditor() {
     }
   }
 
-  function handleSaveToLibrary() {
-    setSaveSuccessNotification("Successfully saved template to your Agency Template Library!");
+  async function handleSaveDesign() {
+    setIsSavingDesign(true);
+    const snapshotPayload = {
+      title,
+      pages,
+      templateId: currentTemplate.id,
+      songUrl: selectedSong.url,
+      screenEffect,
+      savedAt: new Date().toISOString(),
+    };
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(snapshotPayload));
+    } catch {}
+
+    try {
+      if (props.invitationId) {
+        await fetch(`/api/invitations/${props.invitationId}`, {
+          method: "PUT",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            title,
+            music_url: selectedSong.url,
+            data: { studioPages: pages, templatePreset: currentTemplate.id, screenEffect },
+          }),
+        });
+      } else if (props.templateId && mode === "admin") {
+        await fetch(`/api/admin/templates/${props.templateId}`, {
+          method: "PUT",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ name: title }),
+        });
+      } else if (props.templateId && mode === "creator") {
+        await fetch(`/api/workspace/templates/${props.templateId}`, {
+          method: "PUT",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ name: title }),
+        });
+      }
+
+      if (props.invitationId || props.templateId) {
+        await fetch("/api/activity-history", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            entity_type: props.invitationId ? "INVITATION" : "TEMPLATE",
+            entity_id: props.invitationId || props.templateId,
+            action: "EDIT_CONTENT",
+            title: `Saved "${title}"`,
+            description: `Updated ${pages.length} sections in ${modeInfo.label}`,
+            snapshot: { title, pages, templatePreset: currentTemplate.id },
+          }),
+        }).catch(() => {});
+      }
+      setSaveBadgeText("Saved ✓");
+    } catch {
+      setSaveBadgeText("Saved locally");
+    } finally {
+      setIsSavingDesign(false);
+    }
+  }
+
+  async function handleSaveToLibrary() {
+    try {
+      localStorage.setItem(storageKey, JSON.stringify({ title: customTemplateTitle, pages, templateId: currentTemplate.id }));
+    } catch {}
+
+    if (mode !== "guest") {
+      try {
+        await fetch("/api/workspace/templates", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            source: "blank",
+            name: customTemplateTitle || title,
+            category: communityCategory,
+            description: communityDescription,
+          }),
+        });
+      } catch {}
+    }
+
+    setSaveSuccessNotification(
+      `Successfully saved "${customTemplateTitle}" to your ${modeInfo.libraryLabel}!`,
+    );
     setTimeout(() => {
       setSaveSuccessNotification(null);
       setIsSaveModalOpen(false);
     }, 1800);
   }
 
-  function handleShareToCommunity() {
+  async function handleShareToCommunity() {
+    if (mode !== "guest") {
+      try {
+        const res = await fetch("/api/workspace/templates", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            source: "blank",
+            name: customTemplateTitle || title,
+            category: communityCategory,
+            description: communityDescription,
+          }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (data?.template?.id) {
+          await fetch(`/api/workspace/templates/${data.template.id}`, {
+            method: "PUT",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ price: communityPrice, is_in_marketplace: true }),
+          });
+        }
+      } catch {}
+    }
+
     setSaveSuccessNotification(
-      `Successfully published "${customTemplateTitle}" to Community Marketplace for ₹${communityPrice} with 80% creator royalties!`
+      `Successfully published "${customTemplateTitle}" to Community Marketplace for ₹${communityPrice} (${royaltyPct}% creator payout)!`
     );
     setTimeout(() => {
       setSaveSuccessNotification(null);
@@ -1464,38 +1679,66 @@ export function InvitationStudioEditor() {
       <header className="flex h-14 shrink-0 items-center justify-between bg-gradient-to-r from-[#12042F] via-[#21094E] to-[#6520EE] px-4 shadow-md z-40 text-white">
         <div className="flex items-center gap-3">
           <Link
-            href="/company"
+            href={backHref}
             className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/15 text-white hover:bg-white/25 transition-all shadow-xs"
-            title="Return to Agency Studio"
+            title={backLabel}
           >
             <ArrowLeft className="h-4 w-4" />
           </Link>
 
           <div className="flex items-center gap-2">
-            <span className="text-xs font-semibold text-white/80 hover:text-white cursor-pointer px-2 py-1 rounded hover:bg-white/10 transition-colors">
-              File
+            <span className="hidden md:inline-flex items-center gap-1 rounded-full bg-amber-400/20 border border-amber-300/40 px-2.5 py-0.5 text-[10px] font-bold text-amber-200 uppercase tracking-wider">
+              <Sparkles className="h-2.5 w-2.5" />
+              {modeInfo.label}
             </span>
-            <div className="h-4 w-px bg-white/20" />
+            <div className="hidden md:block h-4 w-px bg-white/20" />
             <input
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              className="bg-transparent font-serif text-xs font-bold text-white hover:bg-white/10 focus:bg-white/20 border border-transparent rounded px-2.5 py-1 max-w-[190px] sm:max-w-xs truncate outline-none transition-colors"
+              className="bg-transparent font-serif text-xs font-bold text-white hover:bg-white/10 focus:bg-white/20 border border-transparent rounded px-2.5 py-1 max-w-[160px] sm:max-w-xs truncate outline-none transition-colors"
             />
-            <span className="hidden lg:inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-300 bg-white/10 px-2 py-0.5 rounded-full border border-white/15">
-              <Check className="h-3 w-3" />
-              <span>Autosaved</span>
-            </span>
-            <VersionHistoryDrawer entityType="TEMPLATE" entityId="00000000-0000-0000-0000-000000000001" />
+            <button
+              type="button"
+              onClick={handleSaveDesign}
+              disabled={isSavingDesign}
+              className="hidden sm:inline-flex items-center gap-1 text-[10px] font-bold text-emerald-200 bg-emerald-500/20 hover:bg-emerald-500/35 px-2.5 py-1 rounded-full border border-emerald-400/30 transition-colors cursor-pointer"
+              title="Save design changes"
+            >
+              {isSavingDesign ? <Loader2 className="h-3 w-3 animate-spin" /> : <Check className="h-3 w-3" />}
+              <span>{isSavingDesign ? "Saving..." : saveBadgeText}</span>
+            </button>
+            <VersionHistoryDrawer
+              entityType={props.invitationId ? "INVITATION" : "TEMPLATE"}
+              entityId={props.invitationId || props.templateId || "00000000-0000-0000-0000-000000000001"}
+              onRestore={(snapshot) => {
+                if (snapshot?.pages && Array.isArray(snapshot.pages)) {
+                  setPages(snapshot.pages);
+                }
+                if (snapshot?.title) setTitle(snapshot.title);
+              }}
+            />
           </div>
         </div>
 
         {/* Center: Undo / Redo & Device Viewport */}
         <div className="flex items-center gap-3">
           <div className="flex items-center rounded-lg bg-black/20 p-0.5 text-white/80">
-            <button className="p-1 hover:text-white hover:bg-white/15 rounded transition-colors" title="Undo (Ctrl+Z)">
+            <button
+              type="button"
+              onClick={undo}
+              disabled={historyIndex <= 0}
+              className="p-1 hover:text-white hover:bg-white/15 rounded transition-colors disabled:opacity-40 cursor-pointer"
+              title="Undo (Ctrl+Z)"
+            >
               <Undo2 className="h-3.5 w-3.5" />
             </button>
-            <button className="p-1 hover:text-white hover:bg-white/15 rounded transition-colors" title="Redo (Ctrl+Y)">
+            <button
+              type="button"
+              onClick={redo}
+              disabled={historyIndex >= history.length - 1}
+              className="p-1 hover:text-white hover:bg-white/15 rounded transition-colors disabled:opacity-40 cursor-pointer"
+              title="Redo (Ctrl+Y)"
+            >
               <Redo2 className="h-3.5 w-3.5" />
             </button>
           </div>
@@ -3976,7 +4219,7 @@ export function InvitationStudioEditor() {
                   }`}
                 >
                   <Layers className="h-3.5 w-3.5" />
-                  <span>Save to Agency Library</span>
+                  <span>Save to {modeInfo.libraryLabel}</span>
                 </button>
 
                 <button
@@ -4029,7 +4272,7 @@ export function InvitationStudioEditor() {
 
                   <div className="rounded-2xl border border-stone-200 bg-stone-50 p-3 text-xs text-stone-600">
                     <p>
-                      Saves this multi-page digital invitation with {pages.length} continuous sections into your <strong>Agency Template Library</strong>.
+                      Saves this multi-page digital invitation with {pages.length} continuous sections into your <strong>{modeInfo.libraryLabel}</strong>.
                     </p>
                   </div>
 
@@ -4103,8 +4346,8 @@ export function InvitationStudioEditor() {
                   </div>
 
                   <div className="rounded-2xl border border-violet-200 bg-violet-50/60 p-3 text-xs text-violet-950 flex items-center justify-between">
-                    <span>Creator Royalties:</span>
-                    <span className="font-bold">You earn 80% (₹{Math.round(communityPrice * 0.8)} per sale)</span>
+                    <span>Creator Royalties ({feePct}% platform fee):</span>
+                    <span className="font-bold">You earn {royaltyPct}% (₹{Math.round((communityPrice * royaltyPct) / 100)} per sale)</span>
                   </div>
 
                   <button

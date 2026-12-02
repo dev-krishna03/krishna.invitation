@@ -805,14 +805,22 @@ export function InvitationCommandCenter({
                 </p>
               </div>
 
-              <button
-                onClick={handleSaveHostEditor}
-                disabled={isSaving}
-                className="inline-flex items-center gap-2 rounded-xl bg-rose-600 hover:bg-rose-700 px-5 py-2.5 text-xs font-bold text-white shadow-xs transition-all cursor-pointer disabled:opacity-50"
-              >
-                <Sparkles className="h-3.5 w-3.5" />
-                <span>{isSaving ? "Saving..." : "Publish Edits"}</span>
-              </button>
+              <div className="flex items-center gap-2">
+                <Link
+                  href={`/dashboard/editor?invitationId=${invitation.id}`}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#6520EE] hover:bg-[#5213D2] px-4 py-2.5 text-xs font-bold text-white shadow-xs transition-all"
+                >
+                  <span>Canva Visual Studio</span>
+                </Link>
+                <button
+                  onClick={handleSaveHostEditor}
+                  disabled={isSaving}
+                  className="inline-flex items-center gap-2 rounded-xl bg-rose-600 hover:bg-rose-700 px-5 py-2.5 text-xs font-bold text-white shadow-xs transition-all cursor-pointer disabled:opacity-50"
+                >
+                  <Sparkles className="h-3.5 w-3.5" />
+                  <span>{isSaving ? "Saving..." : "Publish Edits"}</span>
+                </button>
+              </div>
             </div>
 
             {saveSuccess && (
