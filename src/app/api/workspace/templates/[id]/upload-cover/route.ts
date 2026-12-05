@@ -4,6 +4,7 @@ import fs from "node:fs/promises";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth-guard";
 import { uploadElementFile } from "@/lib/element-storage";
+import { optimizeServerUploadBuffer } from "@/lib/server-compressor";
 
 export async function POST(req: Request, ctx: { params: Promise<{ id: string }> }) {
   const user = await requireUser();
@@ -20,11 +21,13 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   try {
     const contentType = req.headers.get("content-type") || "";
     let coverUrl: string | null = null;
+    let compressionStats = null;
 
     if (contentType.includes("multipart/form-data")) {
       const formData = await req.formData();
       const file = formData.get("file") as File | null;
       const directUrl = formData.get("thumbnail_url") as string | null;
+      const originalSizeRaw = formData.get("original_size") as string | null;
 
       if (directUrl) {
         coverUrl = directUrl.trim();
@@ -39,7 +42,16 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
           );
         }
 
-        const buffer = Buffer.from(await file.arrayBuffer());
+        const rawBuffer = Buffer.from(await file.arrayBuffer());
+        const clientOriginalBytes = originalSizeRaw ? Number(originalSizeRaw) : null;
+        const optimized = optimizeServerUploadBuffer({
+          buffer: rawBuffer,
+          ext,
+          clientOriginalBytes: Number.isFinite(clientOriginalBytes) ? clientOriginalBytes : null,
+          shouldCompress: true,
+        });
+        const buffer = optimized.buffer;
+        compressionStats = optimized.compression;
 
         try {
           coverUrl = await uploadElementFile({
@@ -80,6 +92,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
       thumbnail_url: updated.thumbnail_url,
       preview_url: updated.preview_url,
       template: updated,
+      compression: compressionStats,
       message: "Template view image updated successfully!",
     });
   } catch (error: unknown) {

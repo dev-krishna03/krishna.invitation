@@ -63,8 +63,17 @@ import {
   Loader2,
   AlertCircle,
   CheckCircle,
+  Minimize2,
 } from "lucide-react";
 import { VersionHistoryDrawer } from "@/components/common/VersionHistoryDrawer";
+import {
+  compressDataUrlAsset,
+  compressUploadAsset,
+  type CompressedAssetResult,
+  type CompressionPresetId,
+} from "@/lib/client-compressor";
+import { formatBytes } from "@/lib/svg-compressor";
+import { MediaCompressorPanel } from "./MediaCompressorPanel";
 
 export type ImageFrameShape =
   | "arch"
@@ -946,7 +955,7 @@ export function InvitationStudioEditor(props: StudioEditorProps = {}) {
 
   // Left Rail & Drawer
   const [activeTab, setActiveTab] = useState<
-    "templates" | "elements" | "frames" | "text" | "uploads" | "tools" | "music" | "background" | "layers" | null
+    "templates" | "elements" | "frames" | "text" | "uploads" | "compressor" | "tools" | "music" | "background" | "layers" | null
   >("frames");
   const [frameCategoryFilter, setFrameCategoryFilter] = useState<
     "all" | "royal" | "classic" | "vintage" | "modern"
@@ -984,6 +993,9 @@ export function InvitationStudioEditor(props: StudioEditorProps = {}) {
   };
   const [creatorElements, setCreatorElements] = useState<CreatorUploadedItem[]>([]);
   const [isUploadingElement, setIsUploadingElement] = useState(false);
+  const [autoCompressUploads, setAutoCompressUploads] = useState(true);
+  const [compressionPreset, setCompressionPreset] = useState<CompressionPresetId>("balanced");
+  const [compressionStatusText, setCompressionStatusText] = useState<string | null>(null);
   const [uploadFeedback, setUploadFeedback] = useState<{ type: "success" | "error"; message: string } | null>(null);
   const [uploadedPhotos, setUploadedPhotos] = useState(SAMPLE_UPLOADED_PHOTOS);
   const [uploadActiveSubTab, setUploadActiveSubTab] = useState<"all" | "images" | "videos" | "audio">("all");
@@ -1534,108 +1546,176 @@ export function InvitationStudioEditor(props: StudioEditorProps = {}) {
     setActivePageIndex(Math.max(0, index - 1));
   }
 
-  // File Upload Handler (Supports SVG, PNG, JPG/JPEG, GIF, MP4, MOV, WebM, MP3, M4A, WAV)
+  // Shared helper: Upload file (optionally already compressed) and place onto canvas
+  async function uploadAndInsertElement(
+    fileToUpload: File,
+    originalBytes: number,
+    savedPercent: number,
+    fallbackExt: string,
+  ) {
+    const formData = new FormData();
+    formData.append("file", fileToUpload);
+    formData.append("name", fileToUpload.name.replace(/\.[^/.]+$/, ""));
+    formData.append("category", "creator-uploads");
+    formData.append("original_size", String(originalBytes));
+    formData.append("compress", autoCompressUploads ? "true" : "false");
+
+    const res = await fetch("/api/elements/upload", {
+      method: "POST",
+      body: formData,
+    });
+
+    const data = await res.json();
+    if (!res.ok) {
+      throw new Error(data.error || "Failed to upload element");
+    }
+
+    const newEl = data.element;
+    setCreatorElements((prev) => [newEl, ...prev]);
+
+    if (
+      newEl.media_type === "IMAGE" ||
+      newEl.media_type === "VECTOR" ||
+      ["SVG", "PNG", "JPG", "JPEG", "WEBP", "GIF"].includes(newEl.file_format)
+    ) {
+      const photoObj = { id: newEl.id, name: newEl.name, url: newEl.file_url || "" };
+      setUploadedPhotos((prev) => [photoObj, ...prev]);
+
+      if (selectedElement && selectedElement.type === "image") {
+        updateSelected("imageUrl", newEl.file_url);
+      } else {
+        addElement("image", newEl.name, {
+          imageUrl: newEl.file_url,
+          fileFormat: newEl.file_format || fallbackExt,
+          frameShape: "arch",
+          frameWidth: 200,
+          frameHeight: 250,
+          frameBorderWidth: 2,
+          frameBorderColor: "#d97706",
+        });
+      }
+    } else if (newEl.media_type === "VIDEO" || ["MP4", "MOV", "WEBM"].includes(newEl.file_format)) {
+      addElement("video", newEl.name, {
+        videoUrl: newEl.file_url,
+        fileFormat: newEl.file_format || fallbackExt,
+      });
+    } else if (newEl.media_type === "AUDIO" || ["MP3", "M4A", "WAV"].includes(newEl.file_format)) {
+      const newSong = { name: newEl.name, url: newEl.file_url || "" };
+      setSelectedSong(newSong);
+      if (audioRef.current && newEl.file_url) {
+        audioRef.current.src = newEl.file_url;
+        audioRef.current.play().then(() => setIsPlayingAudio(true)).catch(() => {});
+      }
+    }
+
+    const finalBytes = newEl.file_size || fileToUpload.size;
+    const effectiveSaved =
+      originalBytes > finalBytes
+        ? Math.round(((originalBytes - finalBytes) / originalBytes) * 100)
+        : savedPercent;
+    const savingsText =
+      effectiveSaved > 0
+        ? ` · Compressed ${formatBytes(originalBytes)} → ${formatBytes(finalBytes)} (-${effectiveSaved}%)`
+        : ` (${formatBytes(finalBytes)})`;
+
+    setUploadFeedback({
+      type: "success",
+      message: `Uploaded ${newEl.name} (${newEl.file_format})${savingsText}!`,
+    });
+    setTimeout(() => setUploadFeedback(null), 5000);
+  }
+
+  // Optimize all inline base64 images / SVG assets across every page of this template
+  async function optimizeAllCanvasElements(presetId: CompressionPresetId) {
+    let scannedCount = 0;
+    let optimizedCount = 0;
+    let savedBytes = 0;
+
+    const nextPages = await Promise.all(
+      pages.map(async (page) => {
+        const nextElements = await Promise.all(
+          page.elements.map(async (el) => {
+            if (el.imageUrl && el.imageUrl.startsWith("data:")) {
+              scannedCount++;
+              const res = await compressDataUrlAsset(el.imageUrl, presetId);
+              if (res.savedBytes > 0) {
+                optimizedCount++;
+                savedBytes += res.savedBytes;
+                return { ...el, imageUrl: res.dataUrl };
+              }
+            }
+            return el;
+          }),
+        );
+        return { ...page, elements: nextElements };
+      }),
+    );
+
+    if (optimizedCount > 0) {
+      setPages(nextPages);
+    }
+    return { scannedCount, optimizedCount, savedBytes };
+  }
+
+  // File Upload Handler (Supports SVG, PNG, JPG/JPEG, WebP, GIF, MP4, MOV, WebM, MP3, M4A, WAV)
   async function handleFileUpload(e: React.ChangeEvent<HTMLInputElement>) {
     const files = e.target.files;
     if (!files || files.length === 0) return;
     const file = files[0];
 
     const ext = file.name.split(".").pop()?.toUpperCase() || "";
-    const validFormats = ["SVG", "PNG", "JPG", "JPEG", "GIF", "MP4", "MOV", "WEBM", "MP3", "M4A", "WAV"];
+    const validFormats = ["SVG", "PNG", "JPG", "JPEG", "WEBP", "GIF", "MP4", "MOV", "WEBM", "MP3", "M4A", "WAV"];
     if (!validFormats.includes(ext)) {
       setUploadFeedback({
         type: "error",
-        message: `.${ext} format not supported. Please upload SVG, PNG, JPG, GIF, MP4, MOV, WebM, MP3, M4A, or WAV.`,
+        message: `.${ext} format not supported. Please upload SVG, PNG, JPG, WebP, GIF, MP4, MOV, WebM, MP3, M4A, or WAV.`,
       });
       return;
     }
 
     setIsUploadingElement(true);
     setUploadFeedback(null);
+    setCompressionStatusText(autoCompressUploads ? "Compressing asset…" : null);
 
     try {
-      const formData = new FormData();
-      formData.append("file", file);
-      formData.append("name", file.name.replace(/\.[^/.]+$/, ""));
-      formData.append("category", "creator-uploads");
+      let fileToUpload = file;
+      const originalBytes = file.size;
+      let savedPercent = 0;
 
-      const res = await fetch("/api/elements/upload", {
-        method: "POST",
-        body: formData,
-      });
-
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || "Failed to upload element");
-      }
-
-      const newEl = data.element;
-      setCreatorElements((prev) => [newEl, ...prev]);
-
-      // If user uploaded an image or vector (SVG, PNG, JPG, JPEG, GIF)
-      if (
-        newEl.media_type === "IMAGE" ||
-        newEl.media_type === "VECTOR" ||
-        ["SVG", "PNG", "JPG", "JPEG", "GIF"].includes(newEl.file_format)
-      ) {
-        const photoObj = { id: newEl.id, name: newEl.name, url: newEl.file_url || "" };
-        setUploadedPhotos((prev) => [photoObj, ...prev]);
-
-        // If a frame is currently selected, replace its image
-        if (selectedElement && selectedElement.type === "image") {
-          updateSelected("imageUrl", newEl.file_url);
-        } else {
-          // Otherwise add as new image frame element on canvas
-          addElement("image", newEl.name, {
-            imageUrl: newEl.file_url,
-            fileFormat: newEl.file_format,
-            frameShape: "arch",
-            frameWidth: 200,
-            frameHeight: 250,
-            frameBorderWidth: 2,
-            frameBorderColor: "#d97706",
-          });
-        }
-      } else if (newEl.media_type === "VIDEO" || ["MP4", "MOV", "WEBM"].includes(newEl.file_format)) {
-        // Add as playable video element to canvas
-        addElement("video", newEl.name, {
-          videoUrl: newEl.file_url,
-          fileFormat: newEl.file_format,
+      if (autoCompressUploads) {
+        const compressed = await compressUploadAsset(file, {
+          preset: compressionPreset,
+          onProgress: (pct, stage) => setCompressionStatusText(`${stage} (${pct}%)`),
         });
-      } else if (newEl.media_type === "AUDIO" || ["MP3", "M4A", "WAV"].includes(newEl.file_format)) {
-        // Set as active celebration soundtrack
-        const newSong = { name: newEl.name, url: newEl.file_url || "" };
-        setSelectedSong(newSong);
-        if (audioRef.current && newEl.file_url) {
-          audioRef.current.src = newEl.file_url;
-          audioRef.current.play().then(() => setIsPlayingAudio(true)).catch(() => {});
-        }
+        fileToUpload = compressed.file;
+        savedPercent = compressed.savedPercent;
       }
 
-      setUploadFeedback({
-        type: "success",
-        message: `Uploaded ${newEl.name} (${newEl.file_format}) successfully! Added to your creator library.`,
-      });
-      setTimeout(() => setUploadFeedback(null), 4500);
+      setCompressionStatusText("Uploading optimized asset…");
+      await uploadAndInsertElement(fileToUpload, originalBytes, savedPercent, ext);
     } catch (err: any) {
       console.warn("Upload endpoint warning, falling back to local memory:", err);
       if (file.type.startsWith("image/") || ext === "SVG") {
+        const compressedFallback = autoCompressUploads
+          ? await compressUploadAsset(file, { preset: compressionPreset }).catch(() => null)
+          : null;
+        const targetFile = compressedFallback?.file ?? file;
         const reader = new FileReader();
         reader.onload = (event) => {
           const url = event.target?.result as string;
           const fallbackItem: CreatorUploadedItem = {
             id: `local-${Date.now()}`,
-            name: file.name,
+            name: targetFile.name,
             file_url: url,
-            file_format: ext,
+            file_format: compressedFallback?.format || ext,
             media_type: ext === "SVG" ? "VECTOR" : "IMAGE",
-            file_size: file.size,
+            file_size: targetFile.size,
           };
           setCreatorElements((prev) => [fallbackItem, ...prev]);
-          setUploadedPhotos((prev) => [{ id: fallbackItem.id, name: file.name, url }, ...prev]);
-          addElement("image", file.name, { imageUrl: url, fileFormat: ext });
+          setUploadedPhotos((prev) => [{ id: fallbackItem.id, name: targetFile.name, url }, ...prev]);
+          addElement("image", targetFile.name, { imageUrl: url, fileFormat: fallbackItem.file_format || ext });
         };
-        reader.readAsDataURL(file);
+        reader.readAsDataURL(targetFile);
       }
       setUploadFeedback({
         type: "error",
@@ -1643,6 +1723,7 @@ export function InvitationStudioEditor(props: StudioEditorProps = {}) {
       });
     } finally {
       setIsUploadingElement(false);
+      setCompressionStatusText(null);
       if (e.target) e.target.value = "";
     }
   }
@@ -1796,11 +1877,11 @@ export function InvitationStudioEditor(props: StudioEditorProps = {}) {
         onPause={() => setIsPlayingAudio(false)}
       />
 
-      {/* Hidden File Picker Input (Supports SVG, PNG, JPG/JPEG, GIF, MP4, MOV, WebM, MP3, M4A, WAV) */}
+      {/* Hidden File Picker Input (Supports SVG, PNG, JPG/JPEG, WebP, GIF, MP4, MOV, WebM, MP3, M4A, WAV) */}
       <input
         ref={fileInputRef}
         type="file"
-        accept=".svg,.png,.jpg,.jpeg,.gif,.mp4,.mov,.webm,.mp3,.m4a,.wav,image/svg+xml,image/png,image/jpeg,image/gif,video/mp4,video/quicktime,video/webm,audio/mpeg,audio/mp4,audio/wav,audio/x-m4a"
+        accept=".svg,.png,.jpg,.jpeg,.webp,.gif,.mp4,.mov,.webm,.mp3,.m4a,.wav,image/svg+xml,image/png,image/jpeg,image/webp,image/gif,video/mp4,video/quicktime,video/webm,audio/mpeg,audio/mp4,audio/wav,audio/x-m4a"
         onChange={handleFileUpload}
         className="sr-only"
       />
@@ -2773,6 +2854,7 @@ export function InvitationStudioEditor(props: StudioEditorProps = {}) {
             { id: "elements", label: "Elements", icon: Sparkles },
             { id: "text", label: "Text", icon: Type },
             { id: "uploads", label: "Uploads", icon: Upload },
+            { id: "compressor", label: "Compress", icon: Minimize2 },
             { id: "tools", label: "Tools", icon: Wrench },
             { id: "music", label: "Audio", icon: Music },
             { id: "background", label: "Background", icon: ImageIcon },
@@ -2819,6 +2901,7 @@ export function InvitationStudioEditor(props: StudioEditorProps = {}) {
                 <div className="flex items-center justify-between">
                   <h3 className="font-serif text-sm font-bold text-stone-900 capitalize flex items-center gap-1.5">
                     {activeTab === "uploads" && <Upload className="h-4 w-4 text-violet-700" />}
+                    {activeTab === "compressor" && <Minimize2 className="h-4 w-4 text-violet-700" />}
                     {activeTab === "tools" && <Wrench className="h-4 w-4 text-violet-700" />}
                     {activeTab === "templates" && <Palette className="h-4 w-4 text-violet-700" />}
                     {activeTab === "frames" && <Frame className="h-4 w-4 text-violet-700" />}
@@ -2827,7 +2910,7 @@ export function InvitationStudioEditor(props: StudioEditorProps = {}) {
                     {activeTab === "music" && <Music className="h-4 w-4 text-violet-700" />}
                     {activeTab === "background" && <ImageIcon className="h-4 w-4 text-violet-700" />}
                     {activeTab === "layers" && <Layers className="h-4 w-4 text-violet-700" />}
-                    <span>{activeTab === "background" ? "Background & Theme" : activeTab === "frames" ? "Photo Frames & Masks" : activeTab}</span>
+                    <span>{activeTab === "background" ? "Background & Theme" : activeTab === "frames" ? "Photo Frames & Masks" : activeTab === "compressor" ? "Media & Element Compressor" : activeTab}</span>
                   </h3>
                   <button
                     onClick={() => setIsDrawerOpen(false)}
@@ -2852,9 +2935,39 @@ export function InvitationStudioEditor(props: StudioEditorProps = {}) {
 
               {/* Drawer Content */}
               <div className="flex-1 overflow-y-auto p-3.5 space-y-4">
-                {/* 1. UPLOADS (Supports SVG, PNG, JPG/JPEG, GIF, MP4, MOV, WebM, MP3, M4A, WAV) */}
+                {/* 1. UPLOADS (Supports SVG, PNG, JPG/JPEG, WebP, GIF, MP4, MOV, WebM, MP3, M4A, WAV) */}
                 {activeTab === "uploads" && (
                   <div className="space-y-4">
+                    {/* Auto-Compression Control Bar */}
+                    <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-2.5 space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <label className="flex items-center gap-1.5 text-[11px] font-bold text-emerald-950 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={autoCompressUploads}
+                            onChange={(e) => setAutoCompressUploads(e.target.checked)}
+                            className="rounded accent-emerald-600"
+                          />
+                          <Minimize2 className="h-3.5 w-3.5 text-emerald-700" />
+                          <span>Auto-Compress Uploads</span>
+                        </label>
+                        {autoCompressUploads && (
+                          <select
+                            value={compressionPreset}
+                            onChange={(e) => setCompressionPreset(e.target.value as CompressionPresetId)}
+                            className="rounded-lg border border-emerald-300 bg-white px-1.5 py-0.5 text-[10px] font-bold text-emerald-900"
+                          >
+                            <option value="compact">Max Savings</option>
+                            <option value="balanced">Balanced</option>
+                            <option value="high">HD Quality</option>
+                          </select>
+                        )}
+                      </div>
+                      <p className="text-[10px] text-emerald-800/85 leading-tight">
+                        Images, videos (MP4/MOV/WebM), and SVG elements are automatically compressed before server upload.
+                      </p>
+                    </div>
+
                     {/* Upload CTA Button */}
                     <div className="space-y-2">
                       <button
@@ -2865,12 +2978,12 @@ export function InvitationStudioEditor(props: StudioEditorProps = {}) {
                         {isUploadingElement ? (
                           <>
                             <Loader2 className="h-4 w-4 animate-spin text-white" />
-                            <span>Uploading Element...</span>
+                            <span>{compressionStatusText || "Uploading Element..."}</span>
                           </>
                         ) : (
                           <>
                             <Upload className="h-4 w-4 text-white" />
-                            <span>Upload Media Element</span>
+                            <span>{autoCompressUploads ? "Compress & Upload Element" : "Upload Media Element"}</span>
                           </>
                         )}
                       </button>
@@ -3246,6 +3359,21 @@ export function InvitationStudioEditor(props: StudioEditorProps = {}) {
                       </div>
                     )}
                   </div>
+                )}
+
+                {/* 1B. DEDICATED MEDIA & ELEMENT COMPRESSOR */}
+                {activeTab === "compressor" && (
+                  <MediaCompressorPanel
+                    onUploadCompressed={async (compressed) => {
+                      await uploadAndInsertElement(
+                        compressed.file,
+                        compressed.originalBytes,
+                        compressed.savedPercent,
+                        compressed.format,
+                      );
+                    }}
+                    onOptimizeCanvas={optimizeAllCanvasElements}
+                  />
                 )}
 
                 {/* 2. TOOLS */}

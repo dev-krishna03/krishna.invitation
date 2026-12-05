@@ -18,6 +18,8 @@ import {
   Sparkles,
   ExternalLink,
 } from "lucide-react";
+import { compressUploadAsset } from "@/lib/client-compressor";
+import { formatBytes } from "@/lib/svg-compressor";
 
 const CATEGORIES = ["LUXURY", "MINIMAL", "TRADITIONAL", "MODERN", "FLORAL", "RUSTIC"] as const;
 
@@ -70,8 +72,8 @@ export function TemplateEditor({
     const file = e.target.files?.[0];
     if (!file) return;
 
-    if (file.size > 15 * 1024 * 1024) {
-      setError("Template image must be under 15MB");
+    if (file.size > 30 * 1024 * 1024) {
+      setError("Template view image/video must be under 30MB");
       return;
     }
 
@@ -79,8 +81,15 @@ export function TemplateEditor({
     setError(null);
 
     try {
+      const compressed = await compressUploadAsset(file, {
+        preset: "balanced",
+        maxDimension: 1400,
+        quality: 0.8,
+      });
+
       const fd = new FormData();
-      fd.append("file", file);
+      fd.append("file", compressed.file);
+      fd.append("original_size", String(compressed.originalBytes));
 
       const res = await fetch(`/api/workspace/templates/${template.id}/upload-cover`, {
         method: "POST",
@@ -91,7 +100,11 @@ export function TemplateEditor({
       if (!res.ok) throw new Error(data.error || "Failed to upload view image");
 
       setThumbnailUrl(data.thumbnail_url);
-      setSavedAt(`Image uploaded at ${new Date().toLocaleTimeString()}`);
+      const savedNote =
+        compressed.savedPercent > 0
+          ? ` (Compressed ${formatBytes(compressed.originalBytes)} → ${formatBytes(compressed.compressedBytes)}, -${compressed.savedPercent}%)`
+          : "";
+      setSavedAt(`Image uploaded at ${new Date().toLocaleTimeString()}${savedNote}`);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Upload failed");
     } finally {

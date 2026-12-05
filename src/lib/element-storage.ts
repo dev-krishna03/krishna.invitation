@@ -8,6 +8,7 @@ export const SUPPORTED_ELEMENT_FORMATS = [
   "PNG",
   "JPG",
   "JPEG",
+  "WEBP",
   "GIF",
   "MP4",
   "MOV",
@@ -45,6 +46,8 @@ export function detectMediaType(ext: string): {
     case "jpg":
     case "jpeg":
       return { format: "JPG", mediaType: "IMAGE", kind: "IMAGE", mimeType: "image/jpeg" };
+    case "webp":
+      return { format: "WEBP", mediaType: "IMAGE", kind: "IMAGE", mimeType: "image/webp" };
     case "gif":
       return { format: "GIF", mediaType: "IMAGE", kind: "IMAGE", mimeType: "image/gif" };
     case "mp4":

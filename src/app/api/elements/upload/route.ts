@@ -3,6 +3,8 @@ import path from "node:path";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth-guard";
 import { detectMediaType, uploadElementFile } from "@/lib/element-storage";
+import { optimizeServerUploadBuffer } from "@/lib/server-compressor";
+import { formatBytes } from "@/lib/svg-compressor";
 import { slugify } from "@/lib/slug";
 import { ElementKind } from "@prisma/client";
 
@@ -15,6 +17,8 @@ export async function POST(req: Request) {
     const file = formData.get("file") as File | null;
     const customName = formData.get("name") as string | null;
     const category = (formData.get("category") as string | null) || "my-uploads";
+    const originalSizeRaw = formData.get("original_size") as string | null;
+    const compressFlag = (formData.get("compress") as string | null) !== "false";
 
     if (!file) {
       return NextResponse.json({ error: "No file provided" }, { status: 400 });
@@ -24,10 +28,18 @@ export async function POST(req: Request) {
     const ext = path.extname(originalFilename);
     const mediaInfo = detectMediaType(ext);
 
-    const buffer = Buffer.from(await file.arrayBuffer());
+    const rawBuffer = Buffer.from(await file.arrayBuffer());
+    const clientOriginalBytes = originalSizeRaw ? Number(originalSizeRaw) : null;
+    const optimized = optimizeServerUploadBuffer({
+      buffer: rawBuffer,
+      ext,
+      clientOriginalBytes: Number.isFinite(clientOriginalBytes) ? clientOriginalBytes : null,
+      shouldCompress: compressFlag,
+    });
+    const buffer = optimized.buffer;
     const fileSize = buffer.length;
 
-    // Upload to Supabase Storage or local fallback
+    // Upload compressed asset to Supabase Storage or local fallback
     const fileUrl = await uploadElementFile({
       userId: user.id,
       buffer,
@@ -55,6 +67,7 @@ export async function POST(req: Request) {
           format: mediaInfo.format,
           mediaType: mediaInfo.mediaType,
           originalName: originalFilename,
+          compression: optimized.compression,
         },
         file_url: fileUrl,
         file_format: mediaInfo.format,
@@ -69,10 +82,16 @@ export async function POST(req: Request) {
       },
     });
 
+    const savedSuffix =
+      optimized.compression.applied && optimized.compression.savedPercent > 0
+        ? ` (${formatBytes(optimized.compression.originalBytes)} → ${formatBytes(fileSize)}, saved ${optimized.compression.savedPercent}%)`
+        : "";
+
     return NextResponse.json({
       ok: true,
       element,
-      message: `${mediaInfo.format} element uploaded successfully!`,
+      compression: optimized.compression,
+      message: `${mediaInfo.format} element uploaded${savedSuffix}!`,
     });
   } catch (error: unknown) {
     const msg = error instanceof Error ? error.message : "Failed to upload element";
