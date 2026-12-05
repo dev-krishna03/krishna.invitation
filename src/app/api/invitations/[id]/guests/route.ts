@@ -3,6 +3,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth-guard";
 import { slugify, uniqueSuffix } from "@/lib/slug";
+import { pickUniqueGuestSlug } from "@/lib/guest-slug";
 
 const GuestIn = z.object({
   name: z.string().min(1),
@@ -32,9 +33,15 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   const parsed = Body.safeParse(await req.json().catch(() => ({})));
   if (!parsed.success) return NextResponse.json({ error: "Invalid" }, { status: 400 });
 
+  const existingGuests = await prisma.guest.findMany({
+    where: { invitation_id: id },
+    select: { slug: true },
+  });
+  const usedSlugs = new Set(existingGuests.map((g) => g.slug));
+
   const created = [];
   for (const g of parsed.data.guests) {
-    const slug = `${slugify(g.name, 40)}-${uniqueSuffix(4)}`;
+    const slug = pickUniqueGuestSlug(g.name, usedSlugs) || `${slugify(g.name, 40)}-${uniqueSuffix(4)}`;
     created.push(
       await prisma.guest.create({
         data: { invitation_id: id, ...g, slug },

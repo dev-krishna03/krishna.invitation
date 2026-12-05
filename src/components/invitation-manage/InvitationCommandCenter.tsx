@@ -33,6 +33,7 @@ import {
   MessageCircle,
 } from "lucide-react";
 import { GuestCsvImporter } from "@/components/invite/GuestCsvImporter";
+import { NameBasedLinkGenerator } from "@/components/invite/NameBasedLinkGenerator";
 import { VersionHistoryDrawer } from "@/components/common/VersionHistoryDrawer";
 
 type Guest = {
@@ -532,6 +533,15 @@ export function InvitationCommandCenter({
               </div>
             </div>
           </div>
+
+          {/* Name-Based Individual Personal Link Generator */}
+          <NameBasedLinkGenerator
+            invitationId={invitation.id}
+            invitationSlug={invitation.slug}
+            invitationTitle={invitation.title}
+            baseUrl={baseUrl}
+            onGuestSaved={(g) => setGuests((prev) => [g, ...prev])}
+          />
 
           {/* WhatsApp Message Template Customizer */}
           <div className="rounded-2xl border border-stone-200 bg-white p-4 shadow-2xs space-y-3">

@@ -916,6 +916,10 @@ export const DEMO_SITE_SETTINGS = [
   { id: "ss-3", key: "usd_to_inr", value: 84, updated_by_id: null, updated_at: daysAgo(10) },
   { id: "ss-4", key: "platform_fee_pct", value: 10, updated_by_id: null, updated_at: daysAgo(10) },
   { id: "ss-5", key: "whatsapp_per_send_fee_inr", value: 1, updated_by_id: null, updated_at: daysAgo(10) },
+  { id: "ss-6", key: "template_create_fee_inr", value: 99, updated_by_id: null, updated_at: daysAgo(10) },
+  { id: "ss-7", key: "template_explore_fee_inr", value: 149, updated_by_id: null, updated_at: daysAgo(10) },
+  { id: "ss-8", key: "template_fee_mode", value: "after_free_quota", updated_by_id: null, updated_at: daysAgo(10) },
+  { id: "ss-9", key: "free_starting_templates_limit", value: 5, updated_by_id: null, updated_at: daysAgo(10) },
 ];
 
 export const DEMO_POLICIES = [

@@ -3,6 +3,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth-guard";
 import { slugify, uniqueSuffix } from "@/lib/slug";
+import { pickUniqueGuestSlug } from "@/lib/guest-slug";
 
 const GuestRowSchema = z.object({
   name: z.string().min(1, "Guest name is required"),
@@ -39,6 +40,12 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
     );
   }
 
+  const existingGuests = await prisma.guest.findMany({
+    where: { invitation_id: invitationId },
+    select: { slug: true },
+  });
+  const usedSlugs = new Set(existingGuests.map((g) => g.slug));
+
   const rawRows = parsed.data.guests;
   const createdGuests: any[] = [];
   const errors: { row: number; name: string; error: string }[] = [];
@@ -46,8 +53,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   for (let idx = 0; idx < rawRows.length; idx++) {
     const row = rawRows[idx];
     try {
-      const baseSlug = slugify(row.name);
-      const guestSlug = `${baseSlug}-${uniqueSuffix()}`;
+      const guestSlug = pickUniqueGuestSlug(row.name, usedSlugs) || `${slugify(row.name)}-${uniqueSuffix()}`;
 
       // Clean phone number (Indian standard format if 10 digits)
       let cleanedPhone = row.phone ? row.phone.replace(/[^\d+]/g, "") : null;

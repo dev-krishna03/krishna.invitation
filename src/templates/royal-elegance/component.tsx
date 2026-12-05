@@ -62,6 +62,11 @@ export default function RoyalEleganceTemplate({ data, guestName, mapApiKey, isPr
                 <div className="absolute inset-0 grid place-items-center text-center text-white">
                   <div>
                     <p className="text-xs uppercase tracking-[0.3em] opacity-80">You are invited</p>
+                    {guestName && (
+                      <p className="mt-2 inline-block rounded-full bg-white/20 backdrop-blur-xs px-3 py-0.5 text-[11px] font-semibold tracking-wide text-amber-100 border border-white/25">
+                        For {guestName}
+                      </p>
+                    )}
                     <p className="mt-3 text-3xl font-semibold">{primary || "A Beautiful Story"}</p>
                     {secondary && <p className="text-sm opacity-80">& {secondary}</p>}
                     <p className="mt-6 text-xs opacity-70">Tap to open</p>

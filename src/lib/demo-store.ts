@@ -144,6 +144,14 @@ function matchesWhere(row: RecordRow, where: RecordRow | undefined, tables: Reco
       if (!tpl || !matchesWhere(tpl, v, tables)) return false;
       continue;
     }
+    // Compound unique filters (e.g. invitation_id_slug: { invitation_id, slug })
+    if (!(k in row) && v && typeof v === "object" && !Array.isArray(v) && !(v instanceof Date)) {
+      const subKeys = Object.keys(v);
+      if (subKeys.length >= 2 && subKeys.every((sk) => sk in row)) {
+        if (!matchesWhere(row, v, tables)) return false;
+        continue;
+      }
+    }
     if (!matchesCondition(row[k], v)) return false;
   }
   return true;

@@ -1066,6 +1066,111 @@ export function InvitationStudioEditor(props: StudioEditorProps = {}) {
   const [selectedElementId, setSelectedElementId] = useState<string | null>(
     (props.initialPages?.[0]?.elements?.[0]?.id) || "names-1",
   );
+  const [editingElementId, setEditingElementId] = useState<string | null>(null);
+  const [showCenterGuide, setShowCenterGuide] = useState(false);
+
+  function updateElementPatch(id: string, patch: Partial<StudioElement>) {
+    setPages((prev) =>
+      prev.map((p) => ({
+        ...p,
+        elements: p.elements.map((el) => {
+          if (el.id !== id) return el;
+          if (el.isLocked && patch.isLocked === undefined) return el;
+          return { ...el, ...patch };
+        }),
+      })),
+    );
+  }
+
+  function startCornerResize(e: React.PointerEvent, el: StudioElement, corner: "nw" | "ne" | "sw" | "se") {
+    e.stopPropagation();
+    e.preventDefault();
+    if (el.isLocked) return;
+    const startX = e.clientX;
+    const startY = e.clientY;
+    const startW = el.frameWidth || 180;
+    const startH = el.frameHeight || 220;
+    const startFont = el.fontSize || 18;
+    const xSign = corner.includes("e") ? 1 : -1;
+    const ySign = corner.includes("s") ? 1 : -1;
+
+    function onMove(ev: PointerEvent) {
+      const dx = (ev.clientX - startX) * xSign;
+      const dy = (ev.clientY - startY) * ySign;
+      if (el.type === "image") {
+        const nextW = Math.max(80, Math.min(360, Math.round(startW + dx)));
+        const nextH = Math.max(80, Math.min(440, Math.round(startH + dy)));
+        _setPages((prev) =>
+          prev.map((p) => ({
+            ...p,
+            elements: p.elements.map((item) =>
+              item.id === el.id ? { ...item, frameWidth: nextW, frameHeight: nextH } : item,
+            ),
+          })),
+        );
+      } else {
+        const delta = (dx + dy) * 0.22;
+        const nextFont = Math.max(10, Math.min(72, Math.round(startFont + delta)));
+        _setPages((prev) =>
+          prev.map((p) => ({
+            ...p,
+            elements: p.elements.map((item) =>
+              item.id === el.id ? { ...item, fontSize: nextFont } : item,
+            ),
+          })),
+        );
+      }
+    }
+
+    function onUp() {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      _setPages((prev) => {
+        setHistory((h) => [...h.slice(Math.max(0, historyIndex - 38), historyIndex + 1), prev]);
+        setHistoryIndex((idx) => Math.min(39, idx + 1));
+        setSaveBadgeText("Unsaved edits");
+        return prev;
+      });
+    }
+
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+  }
+
+  function startRotateDrag(e: React.PointerEvent, el: StudioElement) {
+    e.stopPropagation();
+    e.preventDefault();
+    if (el.isLocked) return;
+    const startX = e.clientX;
+    const baseRot = el.rotation || 0;
+
+    function onMove(ev: PointerEvent) {
+      let nextRot = Math.round(baseRot + (ev.clientX - startX) * 0.6);
+      if (Math.abs(nextRot) < 4) nextRot = 0;
+      _setPages((prev) =>
+        prev.map((p) => ({
+          ...p,
+          elements: p.elements.map((item) =>
+            item.id === el.id ? { ...item, rotation: Math.max(-180, Math.min(180, nextRot)) } : item,
+          ),
+        })),
+      );
+    }
+
+    function onUp() {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      _setPages((prev) => {
+        setHistory((h) => [...h.slice(Math.max(0, historyIndex - 38), historyIndex + 1), prev]);
+        setHistoryIndex((idx) => Math.min(39, idx + 1));
+        setSaveBadgeText("Unsaved edits");
+        return prev;
+      });
+    }
+
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+  }
 
   function setPages(updater: InvitationPage[] | ((prev: InvitationPage[]) => InvitationPage[])) {
     _setPages((prev) => {
@@ -1112,6 +1217,9 @@ export function InvitationStudioEditor(props: StudioEditorProps = {}) {
 
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
+      const targetTag = (e.target as HTMLElement | null)?.tagName;
+      const isTyping = targetTag === "INPUT" || targetTag === "TEXTAREA" || targetTag === "SELECT";
+
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z") {
         if (e.shiftKey) {
           e.preventDefault();
@@ -1120,9 +1228,31 @@ export function InvitationStudioEditor(props: StudioEditorProps = {}) {
           e.preventDefault();
           undo();
         }
-      } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "y") {
+        return;
+      }
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "y") {
         e.preventDefault();
         redo();
+        return;
+      }
+
+      if (isTyping || !selectedElementId || editingElementId) return;
+      const step = e.shiftKey ? 10 : 2;
+      if (e.key === "ArrowLeft") {
+        e.preventDefault();
+        updateElementPatch(selectedElementId, { x: (selectedElement?.x || 0) - step });
+      } else if (e.key === "ArrowRight") {
+        e.preventDefault();
+        updateElementPatch(selectedElementId, { x: (selectedElement?.x || 0) + step });
+      } else if (e.key === "ArrowUp") {
+        e.preventDefault();
+        updateElementPatch(selectedElementId, { y: (selectedElement?.y || 0) - step });
+      } else if (e.key === "ArrowDown") {
+        e.preventDefault();
+        updateElementPatch(selectedElementId, { y: (selectedElement?.y || 0) + step });
+      } else if ((e.key === "Delete" || e.key === "Backspace") && selectedElement && !selectedElement.isLocked) {
+        e.preventDefault();
+        deleteElement(selectedElementId);
       }
     }
     window.addEventListener("keydown", onKeyDown);
@@ -3693,10 +3823,17 @@ export function InvitationStudioEditor(props: StudioEditorProps = {}) {
                     <div className="absolute top-10 left-3 text-amber-600/60 text-xs select-none">✦</div>
                     <div className="absolute top-10 right-3 text-amber-600/60 text-xs select-none">✦</div>
 
+                    {/* Canva Center Snap Alignment Guide */}
+                    {isPageActive && showCenterGuide && (
+                      <div className="pointer-events-none absolute inset-y-8 left-1/2 -translate-x-1/2 w-px border-l-2 border-dashed border-[#6520EE]/70 z-40" />
+                    )}
+
                     {/* Draggable Elements in this Page */}
                     <div className="relative w-full flex-1 flex flex-col justify-center space-y-4 my-auto">
                       {page.elements.map((el) => {
                         const isSelected = selectedElementId === el.id;
+                        const isEditingText = editingElementId === el.id;
+                        const isTextLike = ["heading", "names", "message", "details", "button", "badge", "ganesha"].includes(el.type);
 
                         let animClass = "";
                         if (el.animation === "shimmer") animClass = "shimmer-text";
@@ -3721,38 +3858,147 @@ export function InvitationStudioEditor(props: StudioEditorProps = {}) {
                         return (
                           <motion.div
                             key={el.id}
-                            drag={!el.isLocked}
+                            style={{ x: el.x, y: el.y, rotate: el.rotation }}
+                            drag={!el.isLocked && !isEditingText}
                             dragConstraints={canvasRef}
                             dragElastic={0}
                             dragMomentum={false}
+                            onDrag={(_, info) => {
+                              const nextX = el.x + info.offset.x;
+                              setShowCenterGuide(Math.abs(nextX) < 10);
+                            }}
                             onDragEnd={(_, info) => {
-                              updateSelected("x", el.x + info.offset.x);
-                              updateSelected("y", el.y + info.offset.y);
+                              setShowCenterGuide(false);
+                              let finalX = Math.round(el.x + info.offset.x);
+                              if (Math.abs(finalX) < 10) finalX = 0; // Snap to center
+                              const finalY = Math.round(el.y + info.offset.y);
+                              updateElementPatch(el.id, { x: finalX, y: finalY });
                             }}
                             onClick={(e) => {
                               e.stopPropagation();
                               setActivePageIndex(pageIdx);
                               setSelectedElementId(el.id);
+                              if (editingElementId && editingElementId !== el.id) {
+                                setEditingElementId(null);
+                              }
                             }}
-                            className={`group relative cursor-move p-2 rounded-xl transition-all ${
+                            onDoubleClick={(e) => {
+                              e.stopPropagation();
+                              if (isTextLike && !el.isLocked) {
+                                setSelectedElementId(el.id);
+                                setEditingElementId(el.id);
+                              }
+                            }}
+                            className={`group relative ${el.isLocked ? "cursor-default" : "cursor-move"} p-2 rounded-xl transition-shadow ${
                               isSelected
-                                ? "ring-2 ring-rose-600 bg-violet-500/10 shadow-sm z-30"
-                                : "hover:ring-1 hover:ring-amber-400/50"
+                                ? "ring-2 ring-[#6520EE] bg-[#6520EE]/5 shadow-sm z-30"
+                                : "hover:ring-1 hover:ring-[#6520EE]/40"
                             }`}
                           >
                             {isSelected && (
                               <>
-                                <div className="absolute -top-1.5 -left-1.5 h-3 w-3 rounded-full bg-white border-2 border-rose-600 shadow-xs z-20 pointer-events-none" />
-                                <div className="absolute -top-1.5 -right-1.5 h-3 w-3 rounded-full bg-white border-2 border-rose-600 shadow-xs z-20 pointer-events-none" />
-                                <div className="absolute -bottom-1.5 -left-1.5 h-3 w-3 rounded-full bg-white border-2 border-rose-600 shadow-xs z-20 pointer-events-none" />
-                                <div className="absolute -bottom-1.5 -right-1.5 h-3 w-3 rounded-full bg-white border-2 border-rose-600 shadow-xs z-20 pointer-events-none" />
+                                {/* Interactive Corner Resize Handles (Canva Style) */}
+                                <div
+                                  onPointerDown={(e) => startCornerResize(e, el, "nw")}
+                                  title="Drag to resize"
+                                  className="absolute -top-1.5 -left-1.5 h-3.5 w-3.5 rounded-full bg-white border-2 border-[#6520EE] shadow-xs z-30 cursor-nwse-resize hover:scale-125 transition-transform"
+                                />
+                                <div
+                                  onPointerDown={(e) => startCornerResize(e, el, "ne")}
+                                  title="Drag to resize"
+                                  className="absolute -top-1.5 -right-1.5 h-3.5 w-3.5 rounded-full bg-white border-2 border-[#6520EE] shadow-xs z-30 cursor-nesw-resize hover:scale-125 transition-transform"
+                                />
+                                <div
+                                  onPointerDown={(e) => startCornerResize(e, el, "sw")}
+                                  title="Drag to resize"
+                                  className="absolute -bottom-1.5 -left-1.5 h-3.5 w-3.5 rounded-full bg-white border-2 border-[#6520EE] shadow-xs z-30 cursor-nesw-resize hover:scale-125 transition-transform"
+                                />
+                                <div
+                                  onPointerDown={(e) => startCornerResize(e, el, "se")}
+                                  title="Drag to resize"
+                                  className="absolute -bottom-1.5 -right-1.5 h-3.5 w-3.5 rounded-full bg-white border-2 border-[#6520EE] shadow-xs z-30 cursor-nwse-resize hover:scale-125 transition-transform"
+                                />
 
-                                <div className="absolute -top-6 right-0 flex items-center gap-1 rounded-md bg-violet-700 px-1.5 py-0.5 text-[9px] font-bold text-white shadow-xs z-20">
-                                  <span>{el.type}</span>
-                                  {el.isLocked && <Lock className="h-2.5 w-2.5 ml-0.5" />}
+                                {/* Canva Floating Quick Toolbar Above Element */}
+                                <div
+                                  onClick={(e) => e.stopPropagation()}
+                                  className="absolute -top-9 left-1/2 -translate-x-1/2 flex items-center gap-1 rounded-full bg-stone-900/95 px-2.5 py-1 text-[10px] font-bold text-white shadow-lg z-40 whitespace-nowrap"
+                                >
+                                  <span className="text-violet-300 uppercase text-[9px] px-1">{el.type}</span>
+                                  <span className="text-stone-600">|</span>
+                                  <button
+                                    type="button"
+                                    onClick={() => duplicateElement(el.id)}
+                                    className="p-1 hover:text-amber-300 cursor-pointer"
+                                    title="Duplicate element"
+                                  >
+                                    <Copy className="h-3 w-3" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => updateElementPatch(el.id, { x: 0, y: 0, rotation: 0 })}
+                                    className="p-1 hover:text-amber-300 cursor-pointer"
+                                    title="Snap to center & reset tilt"
+                                  >
+                                    <RotateCcw className="h-3 w-3" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => updateElementPatch(el.id, { isLocked: !el.isLocked })}
+                                    className="p-1 hover:text-amber-300 cursor-pointer"
+                                    title={el.isLocked ? "Unlock" : "Lock position"}
+                                  >
+                                    {el.isLocked ? <Lock className="h-3 w-3 text-amber-400" /> : <Unlock className="h-3 w-3" />}
+                                  </button>
+                                  {!el.isLocked && (
+                                    <button
+                                      type="button"
+                                      onClick={() => deleteElement(el.id)}
+                                      className="p-1 hover:text-rose-400 cursor-pointer"
+                                      title="Delete element"
+                                    >
+                                      <Trash2 className="h-3 w-3" />
+                                    </button>
+                                  )}
                                 </div>
+
+                                {/* Rotate Handle Below Element */}
+                                {!el.isLocked && (
+                                  <div
+                                    onPointerDown={(e) => startRotateDrag(e, el)}
+                                    title={`Drag to rotate (${el.rotation}°)`}
+                                    className="absolute -bottom-7 left-1/2 -translate-x-1/2 flex h-5 w-5 items-center justify-center rounded-full bg-white border border-[#6520EE] text-[#6520EE] shadow-md cursor-grab active:cursor-grabbing z-30 hover:bg-[#F5F1FE]"
+                                  >
+                                    <RotateCcw className="h-2.5 w-2.5" />
+                                  </div>
+                                )}
                               </>
                             )}
+
+                            {/* Inline Double-Click Canvas Text Editor */}
+                            {isEditingText ? (
+                              <div onClick={(e) => e.stopPropagation()} className="w-full">
+                                <textarea
+                                  autoFocus
+                                  rows={el.type === "message" || el.type === "details" ? 3 : 1}
+                                  value={el.content}
+                                  onChange={(e) => updateElementPatch(el.id, { content: e.target.value })}
+                                  onBlur={() => setEditingElementId(null)}
+                                  onKeyDown={(e) => {
+                                    if (e.key === "Escape" || (e.key === "Enter" && !e.shiftKey)) {
+                                      e.preventDefault();
+                                      setEditingElementId(null);
+                                    }
+                                  }}
+                                  style={textStyle}
+                                  className="w-full bg-white/80 backdrop-blur-xs rounded-lg border-2 border-[#6520EE] px-2 py-1 outline-none resize-none"
+                                />
+                                <span className="block text-[9px] font-bold text-[#6520EE] mt-0.5">
+                                  Press Enter to finish editing
+                                </span>
+                              </div>
+                            ) : (
+                              <>
 
                             {el.type === "ganesha" && (
                               <div className="flex flex-col items-center">
@@ -3869,6 +4115,8 @@ export function InvitationStudioEditor(props: StudioEditorProps = {}) {
                                   {el.fileFormat || "VIDEO"}
                                 </div>
                               </div>
+                            )}
+                              </>
                             )}
                           </motion.div>
                         );
