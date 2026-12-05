@@ -26,6 +26,7 @@ import { createClient } from "@/lib/supabase/client";
 const NAV_ITEMS = [
   { href: "/dashboard/workspace", label: "Workspace", icon: Home },
   { href: "/dashboard", label: "My Invitations", icon: Sparkles },
+  { href: "/dashboard/editor", label: "Visual Studio Editor", icon: Palette },
   { href: "/dashboard/create", label: "Create Invitation", icon: PlusCircle },
   { href: "/dashboard/custom-requests", label: "Request a Design", icon: Palette },
   { href: "/dashboard/templates", label: "My Templates", icon: Library },
@@ -53,10 +54,17 @@ export function HostDashboardShell({
 
   async function handleSignOut() {
     setLoggingOut(true);
-    const supabase = createClient();
-    await supabase.auth.signOut();
+    await fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
+    try {
+      const supabase = createClient();
+      await supabase.auth.signOut();
+    } catch {}
     router.push("/login");
     router.refresh();
+  }
+
+  if (pathname === "/dashboard/editor" || pathname.endsWith("/studio")) {
+    return <div className="h-screen w-screen overflow-hidden bg-white">{children}</div>;
   }
 
   const currentNav =

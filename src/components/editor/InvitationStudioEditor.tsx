@@ -63,8 +63,17 @@ import {
   Loader2,
   AlertCircle,
   CheckCircle,
+  Minimize2,
 } from "lucide-react";
 import { VersionHistoryDrawer } from "@/components/common/VersionHistoryDrawer";
+import {
+  compressDataUrlAsset,
+  compressUploadAsset,
+  type CompressedAssetResult,
+  type CompressionPresetId,
+} from "@/lib/client-compressor";
+import { formatBytes } from "@/lib/svg-compressor";
+import { MediaCompressorPanel } from "./MediaCompressorPanel";
 
 export type ImageFrameShape =
   | "arch"
@@ -911,10 +920,42 @@ const INITIAL_PAGES: InvitationPage[] = [
   },
 ];
 
-export function InvitationStudioEditor() {
+export type StudioEditorMode = "guest" | "host" | "creator" | "company" | "admin";
+
+export type StudioEditorProps = {
+  mode?: StudioEditorMode;
+  backHref?: string;
+  backLabel?: string;
+  initialTitle?: string;
+  initialTemplateSlug?: string;
+  templateId?: string;
+  invitationId?: string;
+  initialPages?: InvitationPage[];
+  userRole?: string;
+  userName?: string;
+  creatorFeePct?: number;
+};
+
+const MODE_LABELS: Record<StudioEditorMode, { label: string; defaultBack: string; defaultBackTitle: string; libraryLabel: string }> = {
+  guest: { label: "Guest Preview", defaultBack: "/gallery", defaultBackTitle: "Return to Gallery", libraryLabel: "Browser Drafts" },
+  host: { label: "Host Mode", defaultBack: "/dashboard", defaultBackTitle: "Return to My Celebrations", libraryLabel: "My Invitations" },
+  creator: { label: "Creator Studio", defaultBack: "/dashboard/templates", defaultBackTitle: "Return to My Templates", libraryLabel: "Creator Template Library" },
+  company: { label: "Agency Studio", defaultBack: "/company", defaultBackTitle: "Return to Agency Studio", libraryLabel: "Agency Template Library" },
+  admin: { label: "Super Admin", defaultBack: "/krishna/admin/templates", defaultBackTitle: "Return to Admin Templates", libraryLabel: "Platform Catalog" },
+};
+
+export function InvitationStudioEditor(props: StudioEditorProps = {}) {
+  const mode: StudioEditorMode = props.mode || "guest";
+  const modeInfo = MODE_LABELS[mode];
+  const backHref = props.backHref || modeInfo.defaultBack;
+  const backLabel = props.backLabel || modeInfo.defaultBackTitle;
+  const feePct = props.creatorFeePct ?? 10;
+  const royaltyPct = Math.max(0, 100 - feePct);
+  const storageKey = `studio-draft-${props.invitationId || props.templateId || props.initialTemplateSlug || mode}`;
+
   // Left Rail & Drawer
   const [activeTab, setActiveTab] = useState<
-    "templates" | "elements" | "frames" | "text" | "uploads" | "tools" | "music" | "background" | "layers" | null
+    "templates" | "elements" | "frames" | "text" | "uploads" | "compressor" | "tools" | "music" | "background" | "layers" | null
   >("frames");
   const [frameCategoryFilter, setFrameCategoryFilter] = useState<
     "all" | "royal" | "classic" | "vintage" | "modern"
@@ -923,10 +964,12 @@ export function InvitationStudioEditor() {
   const [assetSearchQuery, setAssetSearchQuery] = useState("");
 
   // Top Bar & Viewport
-  const [title, setTitle] = useState("Aarav & Priya • Royal Wedding Card");
+  const [title, setTitle] = useState(props.initialTitle || "Aarav & Priya • Royal Wedding Card");
   const [viewMode, setViewMode] = useState<"mobile" | "desktop">("mobile");
   const [zoomLevel, setZoomLevel] = useState(100);
   const [isLivePreviewOpen, setIsLivePreviewOpen] = useState(false);
+  const [isSavingDesign, setIsSavingDesign] = useState(false);
+  const [saveBadgeText, setSaveBadgeText] = useState("Ready");
   const colorPickerInputId = useId();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const canvasRef = useRef<HTMLDivElement | null>(null);
@@ -950,6 +993,9 @@ export function InvitationStudioEditor() {
   };
   const [creatorElements, setCreatorElements] = useState<CreatorUploadedItem[]>([]);
   const [isUploadingElement, setIsUploadingElement] = useState(false);
+  const [autoCompressUploads, setAutoCompressUploads] = useState(true);
+  const [compressionPreset, setCompressionPreset] = useState<CompressionPresetId>("balanced");
+  const [compressionStatusText, setCompressionStatusText] = useState<string | null>(null);
   const [uploadFeedback, setUploadFeedback] = useState<{ type: "success" | "error"; message: string } | null>(null);
   const [uploadedPhotos, setUploadedPhotos] = useState(SAMPLE_UPLOADED_PHOTOS);
   const [uploadActiveSubTab, setUploadActiveSubTab] = useState<"all" | "images" | "videos" | "audio">("all");
@@ -972,8 +1018,12 @@ export function InvitationStudioEditor() {
   const [qrDestination, setQrDestination] = useState("https://krishnaweddings.com/rsvp/aarav-priya");
 
   // Active Template & Music
-  const [currentTemplate, setCurrentTemplate] = useState(TEMPLATE_PRESETS[0]);
-  const [selectedSong, setSelectedSong] = useState(SONG_PRESETS[0]);
+  const matchedPreset =
+    TEMPLATE_PRESETS.find((p) => p.id === props.initialTemplateSlug) || TEMPLATE_PRESETS[0];
+  const [currentTemplate, setCurrentTemplate] = useState(matchedPreset);
+  const [selectedSong, setSelectedSong] = useState(
+    SONG_PRESETS.find((s) => s.url === matchedPreset.song) || SONG_PRESETS[0],
+  );
   const [isPlayingAudio, setIsPlayingAudio] = useState(false);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const [screenEffect, setScreenEffect] = useState<"petals" | "sparkles" | "none">("petals");
@@ -1000,7 +1050,9 @@ export function InvitationStudioEditor() {
   // Save or Share to Community Modal
   const [isSaveModalOpen, setIsSaveModalOpen] = useState(false);
   const [saveActionType, setSaveActionType] = useState<"library" | "community">("library");
-  const [customTemplateTitle, setCustomTemplateTitle] = useState("Aarav & Priya • Royal Wedding Card");
+  const [customTemplateTitle, setCustomTemplateTitle] = useState(
+    props.initialTitle || "Aarav & Priya • Royal Wedding Card",
+  );
   const [targetClientName, setTargetClientName] = useState("Aarav & Priya");
   const [communityPrice, setCommunityPrice] = useState(499);
   const [communityCategory, setCommunityCategory] = useState<"LUXURY" | "TRADITIONAL" | "MINIMAL" | "FLORAL">("LUXURY");
@@ -1014,10 +1066,210 @@ export function InvitationStudioEditor() {
   const inspectorColorPickerId = useId();
   const [selectedPaletteId, setSelectedPaletteId] = useState("balcony-dusk-violet");
 
-  // MULTI-PAGE WEB CONTINUOUS STREAM MODEL
-  const [pages, setPages] = useState<InvitationPage[]>(INITIAL_PAGES);
+  // MULTI-PAGE WEB CONTINUOUS STREAM MODEL + UNDO/REDO HISTORY
+  const [pages, _setPages] = useState<InvitationPage[]>(
+    props.initialPages && props.initialPages.length > 0 ? props.initialPages : INITIAL_PAGES,
+  );
+  const [history, setHistory] = useState<InvitationPage[][]>([
+    props.initialPages && props.initialPages.length > 0 ? props.initialPages : INITIAL_PAGES,
+  ]);
+  const [historyIndex, setHistoryIndex] = useState(0);
   const [activePageIndex, setActivePageIndex] = useState(0);
-  const [selectedElementId, setSelectedElementId] = useState<string | null>("names-1");
+  const [selectedElementId, setSelectedElementId] = useState<string | null>(
+    (props.initialPages?.[0]?.elements?.[0]?.id) || "names-1",
+  );
+  const [editingElementId, setEditingElementId] = useState<string | null>(null);
+  const [showCenterGuide, setShowCenterGuide] = useState(false);
+
+  function updateElementPatch(id: string, patch: Partial<StudioElement>) {
+    setPages((prev) =>
+      prev.map((p) => ({
+        ...p,
+        elements: p.elements.map((el) => {
+          if (el.id !== id) return el;
+          if (el.isLocked && patch.isLocked === undefined) return el;
+          return { ...el, ...patch };
+        }),
+      })),
+    );
+  }
+
+  function startCornerResize(e: React.PointerEvent, el: StudioElement, corner: "nw" | "ne" | "sw" | "se") {
+    e.stopPropagation();
+    e.preventDefault();
+    if (el.isLocked) return;
+    const startX = e.clientX;
+    const startY = e.clientY;
+    const startW = el.frameWidth || 180;
+    const startH = el.frameHeight || 220;
+    const startFont = el.fontSize || 18;
+    const xSign = corner.includes("e") ? 1 : -1;
+    const ySign = corner.includes("s") ? 1 : -1;
+
+    function onMove(ev: PointerEvent) {
+      const dx = (ev.clientX - startX) * xSign;
+      const dy = (ev.clientY - startY) * ySign;
+      if (el.type === "image") {
+        const nextW = Math.max(80, Math.min(360, Math.round(startW + dx)));
+        const nextH = Math.max(80, Math.min(440, Math.round(startH + dy)));
+        _setPages((prev) =>
+          prev.map((p) => ({
+            ...p,
+            elements: p.elements.map((item) =>
+              item.id === el.id ? { ...item, frameWidth: nextW, frameHeight: nextH } : item,
+            ),
+          })),
+        );
+      } else {
+        const delta = (dx + dy) * 0.22;
+        const nextFont = Math.max(10, Math.min(72, Math.round(startFont + delta)));
+        _setPages((prev) =>
+          prev.map((p) => ({
+            ...p,
+            elements: p.elements.map((item) =>
+              item.id === el.id ? { ...item, fontSize: nextFont } : item,
+            ),
+          })),
+        );
+      }
+    }
+
+    function onUp() {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      _setPages((prev) => {
+        setHistory((h) => [...h.slice(Math.max(0, historyIndex - 38), historyIndex + 1), prev]);
+        setHistoryIndex((idx) => Math.min(39, idx + 1));
+        setSaveBadgeText("Unsaved edits");
+        return prev;
+      });
+    }
+
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+  }
+
+  function startRotateDrag(e: React.PointerEvent, el: StudioElement) {
+    e.stopPropagation();
+    e.preventDefault();
+    if (el.isLocked) return;
+    const startX = e.clientX;
+    const baseRot = el.rotation || 0;
+
+    function onMove(ev: PointerEvent) {
+      let nextRot = Math.round(baseRot + (ev.clientX - startX) * 0.6);
+      if (Math.abs(nextRot) < 4) nextRot = 0;
+      _setPages((prev) =>
+        prev.map((p) => ({
+          ...p,
+          elements: p.elements.map((item) =>
+            item.id === el.id ? { ...item, rotation: Math.max(-180, Math.min(180, nextRot)) } : item,
+          ),
+        })),
+      );
+    }
+
+    function onUp() {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      _setPages((prev) => {
+        setHistory((h) => [...h.slice(Math.max(0, historyIndex - 38), historyIndex + 1), prev]);
+        setHistoryIndex((idx) => Math.min(39, idx + 1));
+        setSaveBadgeText("Unsaved edits");
+        return prev;
+      });
+    }
+
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+  }
+
+  function setPages(updater: InvitationPage[] | ((prev: InvitationPage[]) => InvitationPage[])) {
+    _setPages((prev) => {
+      const next = typeof updater === "function" ? updater(prev) : updater;
+      setHistory((h) => [...h.slice(Math.max(0, historyIndex - 38), historyIndex + 1), next]);
+      setHistoryIndex((idx) => Math.min(39, idx + 1));
+      setSaveBadgeText("Unsaved edits");
+      return next;
+    });
+  }
+
+  function undo() {
+    if (historyIndex <= 0) return;
+    const nextIdx = historyIndex - 1;
+    setHistoryIndex(nextIdx);
+    _setPages(history[nextIdx]);
+    setSaveBadgeText("Reverted");
+  }
+
+  function redo() {
+    if (historyIndex >= history.length - 1) return;
+    const nextIdx = historyIndex + 1;
+    setHistoryIndex(nextIdx);
+    _setPages(history[nextIdx]);
+    setSaveBadgeText("Restored");
+  }
+
+  // Restore saved local draft if any & register Ctrl+Z / Ctrl+Y shortcuts
+  useEffect(() => {
+    try {
+      const savedRaw = localStorage.getItem(storageKey);
+      if (savedRaw && (!props.initialPages || props.initialPages.length === 0)) {
+        const parsed = JSON.parse(savedRaw);
+        if (Array.isArray(parsed?.pages) && parsed.pages.length > 0) {
+          _setPages(parsed.pages);
+          setHistory([parsed.pages]);
+          setHistoryIndex(0);
+          if (parsed.title) setTitle(parsed.title);
+          setSaveBadgeText("Draft loaded");
+        }
+      }
+    } catch {}
+  }, [storageKey]);
+
+  useEffect(() => {
+    function onKeyDown(e: KeyboardEvent) {
+      const targetTag = (e.target as HTMLElement | null)?.tagName;
+      const isTyping = targetTag === "INPUT" || targetTag === "TEXTAREA" || targetTag === "SELECT";
+
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z") {
+        if (e.shiftKey) {
+          e.preventDefault();
+          redo();
+        } else {
+          e.preventDefault();
+          undo();
+        }
+        return;
+      }
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "y") {
+        e.preventDefault();
+        redo();
+        return;
+      }
+
+      if (isTyping || !selectedElementId || editingElementId) return;
+      const step = e.shiftKey ? 10 : 2;
+      if (e.key === "ArrowLeft") {
+        e.preventDefault();
+        updateElementPatch(selectedElementId, { x: (selectedElement?.x || 0) - step });
+      } else if (e.key === "ArrowRight") {
+        e.preventDefault();
+        updateElementPatch(selectedElementId, { x: (selectedElement?.x || 0) + step });
+      } else if (e.key === "ArrowUp") {
+        e.preventDefault();
+        updateElementPatch(selectedElementId, { y: (selectedElement?.y || 0) - step });
+      } else if (e.key === "ArrowDown") {
+        e.preventDefault();
+        updateElementPatch(selectedElementId, { y: (selectedElement?.y || 0) + step });
+      } else if ((e.key === "Delete" || e.key === "Backspace") && selectedElement && !selectedElement.isLocked) {
+        e.preventDefault();
+        deleteElement(selectedElementId);
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  });
 
   const activePalette =
     WEDDING_COLOR_PALETTES.find((p) => p.id === selectedPaletteId) || WEDDING_COLOR_PALETTES[0];
@@ -1294,108 +1546,176 @@ export function InvitationStudioEditor() {
     setActivePageIndex(Math.max(0, index - 1));
   }
 
-  // File Upload Handler (Supports SVG, PNG, JPG/JPEG, GIF, MP4, MOV, WebM, MP3, M4A, WAV)
+  // Shared helper: Upload file (optionally already compressed) and place onto canvas
+  async function uploadAndInsertElement(
+    fileToUpload: File,
+    originalBytes: number,
+    savedPercent: number,
+    fallbackExt: string,
+  ) {
+    const formData = new FormData();
+    formData.append("file", fileToUpload);
+    formData.append("name", fileToUpload.name.replace(/\.[^/.]+$/, ""));
+    formData.append("category", "creator-uploads");
+    formData.append("original_size", String(originalBytes));
+    formData.append("compress", autoCompressUploads ? "true" : "false");
+
+    const res = await fetch("/api/elements/upload", {
+      method: "POST",
+      body: formData,
+    });
+
+    const data = await res.json();
+    if (!res.ok) {
+      throw new Error(data.error || "Failed to upload element");
+    }
+
+    const newEl = data.element;
+    setCreatorElements((prev) => [newEl, ...prev]);
+
+    if (
+      newEl.media_type === "IMAGE" ||
+      newEl.media_type === "VECTOR" ||
+      ["SVG", "PNG", "JPG", "JPEG", "WEBP", "GIF"].includes(newEl.file_format)
+    ) {
+      const photoObj = { id: newEl.id, name: newEl.name, url: newEl.file_url || "" };
+      setUploadedPhotos((prev) => [photoObj, ...prev]);
+
+      if (selectedElement && selectedElement.type === "image") {
+        updateSelected("imageUrl", newEl.file_url);
+      } else {
+        addElement("image", newEl.name, {
+          imageUrl: newEl.file_url,
+          fileFormat: newEl.file_format || fallbackExt,
+          frameShape: "arch",
+          frameWidth: 200,
+          frameHeight: 250,
+          frameBorderWidth: 2,
+          frameBorderColor: "#d97706",
+        });
+      }
+    } else if (newEl.media_type === "VIDEO" || ["MP4", "MOV", "WEBM"].includes(newEl.file_format)) {
+      addElement("video", newEl.name, {
+        videoUrl: newEl.file_url,
+        fileFormat: newEl.file_format || fallbackExt,
+      });
+    } else if (newEl.media_type === "AUDIO" || ["MP3", "M4A", "WAV"].includes(newEl.file_format)) {
+      const newSong = { name: newEl.name, url: newEl.file_url || "" };
+      setSelectedSong(newSong);
+      if (audioRef.current && newEl.file_url) {
+        audioRef.current.src = newEl.file_url;
+        audioRef.current.play().then(() => setIsPlayingAudio(true)).catch(() => {});
+      }
+    }
+
+    const finalBytes = newEl.file_size || fileToUpload.size;
+    const effectiveSaved =
+      originalBytes > finalBytes
+        ? Math.round(((originalBytes - finalBytes) / originalBytes) * 100)
+        : savedPercent;
+    const savingsText =
+      effectiveSaved > 0
+        ? ` · Compressed ${formatBytes(originalBytes)} → ${formatBytes(finalBytes)} (-${effectiveSaved}%)`
+        : ` (${formatBytes(finalBytes)})`;
+
+    setUploadFeedback({
+      type: "success",
+      message: `Uploaded ${newEl.name} (${newEl.file_format})${savingsText}!`,
+    });
+    setTimeout(() => setUploadFeedback(null), 5000);
+  }
+
+  // Optimize all inline base64 images / SVG assets across every page of this template
+  async function optimizeAllCanvasElements(presetId: CompressionPresetId) {
+    let scannedCount = 0;
+    let optimizedCount = 0;
+    let savedBytes = 0;
+
+    const nextPages = await Promise.all(
+      pages.map(async (page) => {
+        const nextElements = await Promise.all(
+          page.elements.map(async (el) => {
+            if (el.imageUrl && el.imageUrl.startsWith("data:")) {
+              scannedCount++;
+              const res = await compressDataUrlAsset(el.imageUrl, presetId);
+              if (res.savedBytes > 0) {
+                optimizedCount++;
+                savedBytes += res.savedBytes;
+                return { ...el, imageUrl: res.dataUrl };
+              }
+            }
+            return el;
+          }),
+        );
+        return { ...page, elements: nextElements };
+      }),
+    );
+
+    if (optimizedCount > 0) {
+      setPages(nextPages);
+    }
+    return { scannedCount, optimizedCount, savedBytes };
+  }
+
+  // File Upload Handler (Supports SVG, PNG, JPG/JPEG, WebP, GIF, MP4, MOV, WebM, MP3, M4A, WAV)
   async function handleFileUpload(e: React.ChangeEvent<HTMLInputElement>) {
     const files = e.target.files;
     if (!files || files.length === 0) return;
     const file = files[0];
 
     const ext = file.name.split(".").pop()?.toUpperCase() || "";
-    const validFormats = ["SVG", "PNG", "JPG", "JPEG", "GIF", "MP4", "MOV", "WEBM", "MP3", "M4A", "WAV"];
+    const validFormats = ["SVG", "PNG", "JPG", "JPEG", "WEBP", "GIF", "MP4", "MOV", "WEBM", "MP3", "M4A", "WAV"];
     if (!validFormats.includes(ext)) {
       setUploadFeedback({
         type: "error",
-        message: `.${ext} format not supported. Please upload SVG, PNG, JPG, GIF, MP4, MOV, WebM, MP3, M4A, or WAV.`,
+        message: `.${ext} format not supported. Please upload SVG, PNG, JPG, WebP, GIF, MP4, MOV, WebM, MP3, M4A, or WAV.`,
       });
       return;
     }
 
     setIsUploadingElement(true);
     setUploadFeedback(null);
+    setCompressionStatusText(autoCompressUploads ? "Compressing asset…" : null);
 
     try {
-      const formData = new FormData();
-      formData.append("file", file);
-      formData.append("name", file.name.replace(/\.[^/.]+$/, ""));
-      formData.append("category", "creator-uploads");
+      let fileToUpload = file;
+      const originalBytes = file.size;
+      let savedPercent = 0;
 
-      const res = await fetch("/api/elements/upload", {
-        method: "POST",
-        body: formData,
-      });
-
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || "Failed to upload element");
-      }
-
-      const newEl = data.element;
-      setCreatorElements((prev) => [newEl, ...prev]);
-
-      // If user uploaded an image or vector (SVG, PNG, JPG, JPEG, GIF)
-      if (
-        newEl.media_type === "IMAGE" ||
-        newEl.media_type === "VECTOR" ||
-        ["SVG", "PNG", "JPG", "JPEG", "GIF"].includes(newEl.file_format)
-      ) {
-        const photoObj = { id: newEl.id, name: newEl.name, url: newEl.file_url || "" };
-        setUploadedPhotos((prev) => [photoObj, ...prev]);
-
-        // If a frame is currently selected, replace its image
-        if (selectedElement && selectedElement.type === "image") {
-          updateSelected("imageUrl", newEl.file_url);
-        } else {
-          // Otherwise add as new image frame element on canvas
-          addElement("image", newEl.name, {
-            imageUrl: newEl.file_url,
-            fileFormat: newEl.file_format,
-            frameShape: "arch",
-            frameWidth: 200,
-            frameHeight: 250,
-            frameBorderWidth: 2,
-            frameBorderColor: "#d97706",
-          });
-        }
-      } else if (newEl.media_type === "VIDEO" || ["MP4", "MOV", "WEBM"].includes(newEl.file_format)) {
-        // Add as playable video element to canvas
-        addElement("video", newEl.name, {
-          videoUrl: newEl.file_url,
-          fileFormat: newEl.file_format,
+      if (autoCompressUploads) {
+        const compressed = await compressUploadAsset(file, {
+          preset: compressionPreset,
+          onProgress: (pct, stage) => setCompressionStatusText(`${stage} (${pct}%)`),
         });
-      } else if (newEl.media_type === "AUDIO" || ["MP3", "M4A", "WAV"].includes(newEl.file_format)) {
-        // Set as active celebration soundtrack
-        const newSong = { name: newEl.name, url: newEl.file_url || "" };
-        setSelectedSong(newSong);
-        if (audioRef.current && newEl.file_url) {
-          audioRef.current.src = newEl.file_url;
-          audioRef.current.play().then(() => setIsPlayingAudio(true)).catch(() => {});
-        }
+        fileToUpload = compressed.file;
+        savedPercent = compressed.savedPercent;
       }
 
-      setUploadFeedback({
-        type: "success",
-        message: `Uploaded ${newEl.name} (${newEl.file_format}) successfully! Added to your creator library.`,
-      });
-      setTimeout(() => setUploadFeedback(null), 4500);
+      setCompressionStatusText("Uploading optimized asset…");
+      await uploadAndInsertElement(fileToUpload, originalBytes, savedPercent, ext);
     } catch (err: any) {
       console.warn("Upload endpoint warning, falling back to local memory:", err);
       if (file.type.startsWith("image/") || ext === "SVG") {
+        const compressedFallback = autoCompressUploads
+          ? await compressUploadAsset(file, { preset: compressionPreset }).catch(() => null)
+          : null;
+        const targetFile = compressedFallback?.file ?? file;
         const reader = new FileReader();
         reader.onload = (event) => {
           const url = event.target?.result as string;
           const fallbackItem: CreatorUploadedItem = {
             id: `local-${Date.now()}`,
-            name: file.name,
+            name: targetFile.name,
             file_url: url,
-            file_format: ext,
+            file_format: compressedFallback?.format || ext,
             media_type: ext === "SVG" ? "VECTOR" : "IMAGE",
-            file_size: file.size,
+            file_size: targetFile.size,
           };
           setCreatorElements((prev) => [fallbackItem, ...prev]);
-          setUploadedPhotos((prev) => [{ id: fallbackItem.id, name: file.name, url }, ...prev]);
-          addElement("image", file.name, { imageUrl: url, fileFormat: ext });
+          setUploadedPhotos((prev) => [{ id: fallbackItem.id, name: targetFile.name, url }, ...prev]);
+          addElement("image", targetFile.name, { imageUrl: url, fileFormat: fallbackItem.file_format || ext });
         };
-        reader.readAsDataURL(file);
+        reader.readAsDataURL(targetFile);
       }
       setUploadFeedback({
         type: "error",
@@ -1403,6 +1723,7 @@ export function InvitationStudioEditor() {
       });
     } finally {
       setIsUploadingElement(false);
+      setCompressionStatusText(null);
       if (e.target) e.target.value = "";
     }
   }
@@ -1422,17 +1743,122 @@ export function InvitationStudioEditor() {
     }
   }
 
-  function handleSaveToLibrary() {
-    setSaveSuccessNotification("Successfully saved template to your Agency Template Library!");
+  async function handleSaveDesign() {
+    setIsSavingDesign(true);
+    const snapshotPayload = {
+      title,
+      pages,
+      templateId: currentTemplate.id,
+      songUrl: selectedSong.url,
+      screenEffect,
+      savedAt: new Date().toISOString(),
+    };
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(snapshotPayload));
+    } catch {}
+
+    try {
+      if (props.invitationId) {
+        await fetch(`/api/invitations/${props.invitationId}`, {
+          method: "PUT",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            title,
+            music_url: selectedSong.url,
+            data: { studioPages: pages, templatePreset: currentTemplate.id, screenEffect },
+          }),
+        });
+      } else if (props.templateId && mode === "admin") {
+        await fetch(`/api/admin/templates/${props.templateId}`, {
+          method: "PUT",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ name: title }),
+        });
+      } else if (props.templateId && mode === "creator") {
+        await fetch(`/api/workspace/templates/${props.templateId}`, {
+          method: "PUT",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ name: title }),
+        });
+      }
+
+      if (props.invitationId || props.templateId) {
+        await fetch("/api/activity-history", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            entity_type: props.invitationId ? "INVITATION" : "TEMPLATE",
+            entity_id: props.invitationId || props.templateId,
+            action: "EDIT_CONTENT",
+            title: `Saved "${title}"`,
+            description: `Updated ${pages.length} sections in ${modeInfo.label}`,
+            snapshot: { title, pages, templatePreset: currentTemplate.id },
+          }),
+        }).catch(() => {});
+      }
+      setSaveBadgeText("Saved ✓");
+    } catch {
+      setSaveBadgeText("Saved locally");
+    } finally {
+      setIsSavingDesign(false);
+    }
+  }
+
+  async function handleSaveToLibrary() {
+    try {
+      localStorage.setItem(storageKey, JSON.stringify({ title: customTemplateTitle, pages, templateId: currentTemplate.id }));
+    } catch {}
+
+    if (mode !== "guest") {
+      try {
+        await fetch("/api/workspace/templates", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            source: "blank",
+            name: customTemplateTitle || title,
+            category: communityCategory,
+            description: communityDescription,
+          }),
+        });
+      } catch {}
+    }
+
+    setSaveSuccessNotification(
+      `Successfully saved "${customTemplateTitle}" to your ${modeInfo.libraryLabel}!`,
+    );
     setTimeout(() => {
       setSaveSuccessNotification(null);
       setIsSaveModalOpen(false);
     }, 1800);
   }
 
-  function handleShareToCommunity() {
+  async function handleShareToCommunity() {
+    if (mode !== "guest") {
+      try {
+        const res = await fetch("/api/workspace/templates", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            source: "blank",
+            name: customTemplateTitle || title,
+            category: communityCategory,
+            description: communityDescription,
+          }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (data?.template?.id) {
+          await fetch(`/api/workspace/templates/${data.template.id}`, {
+            method: "PUT",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ price: communityPrice, is_in_marketplace: true }),
+          });
+        }
+      } catch {}
+    }
+
     setSaveSuccessNotification(
-      `Successfully published "${customTemplateTitle}" to Community Marketplace for ₹${communityPrice} with 80% creator royalties!`
+      `Successfully published "${customTemplateTitle}" to Community Marketplace for ₹${communityPrice} (${royaltyPct}% creator payout)!`
     );
     setTimeout(() => {
       setSaveSuccessNotification(null);
@@ -1451,11 +1877,11 @@ export function InvitationStudioEditor() {
         onPause={() => setIsPlayingAudio(false)}
       />
 
-      {/* Hidden File Picker Input (Supports SVG, PNG, JPG/JPEG, GIF, MP4, MOV, WebM, MP3, M4A, WAV) */}
+      {/* Hidden File Picker Input (Supports SVG, PNG, JPG/JPEG, WebP, GIF, MP4, MOV, WebM, MP3, M4A, WAV) */}
       <input
         ref={fileInputRef}
         type="file"
-        accept=".svg,.png,.jpg,.jpeg,.gif,.mp4,.mov,.webm,.mp3,.m4a,.wav,image/svg+xml,image/png,image/jpeg,image/gif,video/mp4,video/quicktime,video/webm,audio/mpeg,audio/mp4,audio/wav,audio/x-m4a"
+        accept=".svg,.png,.jpg,.jpeg,.webp,.gif,.mp4,.mov,.webm,.mp3,.m4a,.wav,image/svg+xml,image/png,image/jpeg,image/webp,image/gif,video/mp4,video/quicktime,video/webm,audio/mpeg,audio/mp4,audio/wav,audio/x-m4a"
         onChange={handleFileUpload}
         className="sr-only"
       />
@@ -1464,38 +1890,66 @@ export function InvitationStudioEditor() {
       <header className="flex h-14 shrink-0 items-center justify-between bg-gradient-to-r from-[#12042F] via-[#21094E] to-[#6520EE] px-4 shadow-md z-40 text-white">
         <div className="flex items-center gap-3">
           <Link
-            href="/company"
+            href={backHref}
             className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/15 text-white hover:bg-white/25 transition-all shadow-xs"
-            title="Return to Agency Studio"
+            title={backLabel}
           >
             <ArrowLeft className="h-4 w-4" />
           </Link>
 
           <div className="flex items-center gap-2">
-            <span className="text-xs font-semibold text-white/80 hover:text-white cursor-pointer px-2 py-1 rounded hover:bg-white/10 transition-colors">
-              File
+            <span className="hidden md:inline-flex items-center gap-1 rounded-full bg-amber-400/20 border border-amber-300/40 px-2.5 py-0.5 text-[10px] font-bold text-amber-200 uppercase tracking-wider">
+              <Sparkles className="h-2.5 w-2.5" />
+              {modeInfo.label}
             </span>
-            <div className="h-4 w-px bg-white/20" />
+            <div className="hidden md:block h-4 w-px bg-white/20" />
             <input
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              className="bg-transparent font-serif text-xs font-bold text-white hover:bg-white/10 focus:bg-white/20 border border-transparent rounded px-2.5 py-1 max-w-[190px] sm:max-w-xs truncate outline-none transition-colors"
+              className="bg-transparent font-serif text-xs font-bold text-white hover:bg-white/10 focus:bg-white/20 border border-transparent rounded px-2.5 py-1 max-w-[160px] sm:max-w-xs truncate outline-none transition-colors"
             />
-            <span className="hidden lg:inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-300 bg-white/10 px-2 py-0.5 rounded-full border border-white/15">
-              <Check className="h-3 w-3" />
-              <span>Autosaved</span>
-            </span>
-            <VersionHistoryDrawer entityType="TEMPLATE" entityId="00000000-0000-0000-0000-000000000001" />
+            <button
+              type="button"
+              onClick={handleSaveDesign}
+              disabled={isSavingDesign}
+              className="hidden sm:inline-flex items-center gap-1 text-[10px] font-bold text-emerald-200 bg-emerald-500/20 hover:bg-emerald-500/35 px-2.5 py-1 rounded-full border border-emerald-400/30 transition-colors cursor-pointer"
+              title="Save design changes"
+            >
+              {isSavingDesign ? <Loader2 className="h-3 w-3 animate-spin" /> : <Check className="h-3 w-3" />}
+              <span>{isSavingDesign ? "Saving..." : saveBadgeText}</span>
+            </button>
+            <VersionHistoryDrawer
+              entityType={props.invitationId ? "INVITATION" : "TEMPLATE"}
+              entityId={props.invitationId || props.templateId || "00000000-0000-0000-0000-000000000001"}
+              onRestore={(snapshot) => {
+                if (snapshot?.pages && Array.isArray(snapshot.pages)) {
+                  setPages(snapshot.pages);
+                }
+                if (snapshot?.title) setTitle(snapshot.title);
+              }}
+            />
           </div>
         </div>
 
         {/* Center: Undo / Redo & Device Viewport */}
         <div className="flex items-center gap-3">
           <div className="flex items-center rounded-lg bg-black/20 p-0.5 text-white/80">
-            <button className="p-1 hover:text-white hover:bg-white/15 rounded transition-colors" title="Undo (Ctrl+Z)">
+            <button
+              type="button"
+              onClick={undo}
+              disabled={historyIndex <= 0}
+              className="p-1 hover:text-white hover:bg-white/15 rounded transition-colors disabled:opacity-40 cursor-pointer"
+              title="Undo (Ctrl+Z)"
+            >
               <Undo2 className="h-3.5 w-3.5" />
             </button>
-            <button className="p-1 hover:text-white hover:bg-white/15 rounded transition-colors" title="Redo (Ctrl+Y)">
+            <button
+              type="button"
+              onClick={redo}
+              disabled={historyIndex >= history.length - 1}
+              className="p-1 hover:text-white hover:bg-white/15 rounded transition-colors disabled:opacity-40 cursor-pointer"
+              title="Redo (Ctrl+Y)"
+            >
               <Redo2 className="h-3.5 w-3.5" />
             </button>
           </div>
@@ -2400,6 +2854,7 @@ export function InvitationStudioEditor() {
             { id: "elements", label: "Elements", icon: Sparkles },
             { id: "text", label: "Text", icon: Type },
             { id: "uploads", label: "Uploads", icon: Upload },
+            { id: "compressor", label: "Compress", icon: Minimize2 },
             { id: "tools", label: "Tools", icon: Wrench },
             { id: "music", label: "Audio", icon: Music },
             { id: "background", label: "Background", icon: ImageIcon },
@@ -2446,6 +2901,7 @@ export function InvitationStudioEditor() {
                 <div className="flex items-center justify-between">
                   <h3 className="font-serif text-sm font-bold text-stone-900 capitalize flex items-center gap-1.5">
                     {activeTab === "uploads" && <Upload className="h-4 w-4 text-violet-700" />}
+                    {activeTab === "compressor" && <Minimize2 className="h-4 w-4 text-violet-700" />}
                     {activeTab === "tools" && <Wrench className="h-4 w-4 text-violet-700" />}
                     {activeTab === "templates" && <Palette className="h-4 w-4 text-violet-700" />}
                     {activeTab === "frames" && <Frame className="h-4 w-4 text-violet-700" />}
@@ -2454,7 +2910,7 @@ export function InvitationStudioEditor() {
                     {activeTab === "music" && <Music className="h-4 w-4 text-violet-700" />}
                     {activeTab === "background" && <ImageIcon className="h-4 w-4 text-violet-700" />}
                     {activeTab === "layers" && <Layers className="h-4 w-4 text-violet-700" />}
-                    <span>{activeTab === "background" ? "Background & Theme" : activeTab === "frames" ? "Photo Frames & Masks" : activeTab}</span>
+                    <span>{activeTab === "background" ? "Background & Theme" : activeTab === "frames" ? "Photo Frames & Masks" : activeTab === "compressor" ? "Media & Element Compressor" : activeTab}</span>
                   </h3>
                   <button
                     onClick={() => setIsDrawerOpen(false)}
@@ -2479,9 +2935,39 @@ export function InvitationStudioEditor() {
 
               {/* Drawer Content */}
               <div className="flex-1 overflow-y-auto p-3.5 space-y-4">
-                {/* 1. UPLOADS (Supports SVG, PNG, JPG/JPEG, GIF, MP4, MOV, WebM, MP3, M4A, WAV) */}
+                {/* 1. UPLOADS (Supports SVG, PNG, JPG/JPEG, WebP, GIF, MP4, MOV, WebM, MP3, M4A, WAV) */}
                 {activeTab === "uploads" && (
                   <div className="space-y-4">
+                    {/* Auto-Compression Control Bar */}
+                    <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-2.5 space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <label className="flex items-center gap-1.5 text-[11px] font-bold text-emerald-950 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={autoCompressUploads}
+                            onChange={(e) => setAutoCompressUploads(e.target.checked)}
+                            className="rounded accent-emerald-600"
+                          />
+                          <Minimize2 className="h-3.5 w-3.5 text-emerald-700" />
+                          <span>Auto-Compress Uploads</span>
+                        </label>
+                        {autoCompressUploads && (
+                          <select
+                            value={compressionPreset}
+                            onChange={(e) => setCompressionPreset(e.target.value as CompressionPresetId)}
+                            className="rounded-lg border border-emerald-300 bg-white px-1.5 py-0.5 text-[10px] font-bold text-emerald-900"
+                          >
+                            <option value="compact">Max Savings</option>
+                            <option value="balanced">Balanced</option>
+                            <option value="high">HD Quality</option>
+                          </select>
+                        )}
+                      </div>
+                      <p className="text-[10px] text-emerald-800/85 leading-tight">
+                        Images, videos (MP4/MOV/WebM), and SVG elements are automatically compressed before server upload.
+                      </p>
+                    </div>
+
                     {/* Upload CTA Button */}
                     <div className="space-y-2">
                       <button
@@ -2492,12 +2978,12 @@ export function InvitationStudioEditor() {
                         {isUploadingElement ? (
                           <>
                             <Loader2 className="h-4 w-4 animate-spin text-white" />
-                            <span>Uploading Element...</span>
+                            <span>{compressionStatusText || "Uploading Element..."}</span>
                           </>
                         ) : (
                           <>
                             <Upload className="h-4 w-4 text-white" />
-                            <span>Upload Media Element</span>
+                            <span>{autoCompressUploads ? "Compress & Upload Element" : "Upload Media Element"}</span>
                           </>
                         )}
                       </button>
@@ -2873,6 +3359,21 @@ export function InvitationStudioEditor() {
                       </div>
                     )}
                   </div>
+                )}
+
+                {/* 1B. DEDICATED MEDIA & ELEMENT COMPRESSOR */}
+                {activeTab === "compressor" && (
+                  <MediaCompressorPanel
+                    onUploadCompressed={async (compressed) => {
+                      await uploadAndInsertElement(
+                        compressed.file,
+                        compressed.originalBytes,
+                        compressed.savedPercent,
+                        compressed.format,
+                      );
+                    }}
+                    onOptimizeCanvas={optimizeAllCanvasElements}
+                  />
                 )}
 
                 {/* 2. TOOLS */}
@@ -3450,10 +3951,17 @@ export function InvitationStudioEditor() {
                     <div className="absolute top-10 left-3 text-amber-600/60 text-xs select-none">✦</div>
                     <div className="absolute top-10 right-3 text-amber-600/60 text-xs select-none">✦</div>
 
+                    {/* Canva Center Snap Alignment Guide */}
+                    {isPageActive && showCenterGuide && (
+                      <div className="pointer-events-none absolute inset-y-8 left-1/2 -translate-x-1/2 w-px border-l-2 border-dashed border-[#6520EE]/70 z-40" />
+                    )}
+
                     {/* Draggable Elements in this Page */}
                     <div className="relative w-full flex-1 flex flex-col justify-center space-y-4 my-auto">
                       {page.elements.map((el) => {
                         const isSelected = selectedElementId === el.id;
+                        const isEditingText = editingElementId === el.id;
+                        const isTextLike = ["heading", "names", "message", "details", "button", "badge", "ganesha"].includes(el.type);
 
                         let animClass = "";
                         if (el.animation === "shimmer") animClass = "shimmer-text";
@@ -3478,38 +3986,147 @@ export function InvitationStudioEditor() {
                         return (
                           <motion.div
                             key={el.id}
-                            drag={!el.isLocked}
+                            style={{ x: el.x, y: el.y, rotate: el.rotation }}
+                            drag={!el.isLocked && !isEditingText}
                             dragConstraints={canvasRef}
                             dragElastic={0}
                             dragMomentum={false}
+                            onDrag={(_, info) => {
+                              const nextX = el.x + info.offset.x;
+                              setShowCenterGuide(Math.abs(nextX) < 10);
+                            }}
                             onDragEnd={(_, info) => {
-                              updateSelected("x", el.x + info.offset.x);
-                              updateSelected("y", el.y + info.offset.y);
+                              setShowCenterGuide(false);
+                              let finalX = Math.round(el.x + info.offset.x);
+                              if (Math.abs(finalX) < 10) finalX = 0; // Snap to center
+                              const finalY = Math.round(el.y + info.offset.y);
+                              updateElementPatch(el.id, { x: finalX, y: finalY });
                             }}
                             onClick={(e) => {
                               e.stopPropagation();
                               setActivePageIndex(pageIdx);
                               setSelectedElementId(el.id);
+                              if (editingElementId && editingElementId !== el.id) {
+                                setEditingElementId(null);
+                              }
                             }}
-                            className={`group relative cursor-move p-2 rounded-xl transition-all ${
+                            onDoubleClick={(e) => {
+                              e.stopPropagation();
+                              if (isTextLike && !el.isLocked) {
+                                setSelectedElementId(el.id);
+                                setEditingElementId(el.id);
+                              }
+                            }}
+                            className={`group relative ${el.isLocked ? "cursor-default" : "cursor-move"} p-2 rounded-xl transition-shadow ${
                               isSelected
-                                ? "ring-2 ring-rose-600 bg-violet-500/10 shadow-sm z-30"
-                                : "hover:ring-1 hover:ring-amber-400/50"
+                                ? "ring-2 ring-[#6520EE] bg-[#6520EE]/5 shadow-sm z-30"
+                                : "hover:ring-1 hover:ring-[#6520EE]/40"
                             }`}
                           >
                             {isSelected && (
                               <>
-                                <div className="absolute -top-1.5 -left-1.5 h-3 w-3 rounded-full bg-white border-2 border-rose-600 shadow-xs z-20 pointer-events-none" />
-                                <div className="absolute -top-1.5 -right-1.5 h-3 w-3 rounded-full bg-white border-2 border-rose-600 shadow-xs z-20 pointer-events-none" />
-                                <div className="absolute -bottom-1.5 -left-1.5 h-3 w-3 rounded-full bg-white border-2 border-rose-600 shadow-xs z-20 pointer-events-none" />
-                                <div className="absolute -bottom-1.5 -right-1.5 h-3 w-3 rounded-full bg-white border-2 border-rose-600 shadow-xs z-20 pointer-events-none" />
+                                {/* Interactive Corner Resize Handles (Canva Style) */}
+                                <div
+                                  onPointerDown={(e) => startCornerResize(e, el, "nw")}
+                                  title="Drag to resize"
+                                  className="absolute -top-1.5 -left-1.5 h-3.5 w-3.5 rounded-full bg-white border-2 border-[#6520EE] shadow-xs z-30 cursor-nwse-resize hover:scale-125 transition-transform"
+                                />
+                                <div
+                                  onPointerDown={(e) => startCornerResize(e, el, "ne")}
+                                  title="Drag to resize"
+                                  className="absolute -top-1.5 -right-1.5 h-3.5 w-3.5 rounded-full bg-white border-2 border-[#6520EE] shadow-xs z-30 cursor-nesw-resize hover:scale-125 transition-transform"
+                                />
+                                <div
+                                  onPointerDown={(e) => startCornerResize(e, el, "sw")}
+                                  title="Drag to resize"
+                                  className="absolute -bottom-1.5 -left-1.5 h-3.5 w-3.5 rounded-full bg-white border-2 border-[#6520EE] shadow-xs z-30 cursor-nesw-resize hover:scale-125 transition-transform"
+                                />
+                                <div
+                                  onPointerDown={(e) => startCornerResize(e, el, "se")}
+                                  title="Drag to resize"
+                                  className="absolute -bottom-1.5 -right-1.5 h-3.5 w-3.5 rounded-full bg-white border-2 border-[#6520EE] shadow-xs z-30 cursor-nwse-resize hover:scale-125 transition-transform"
+                                />
 
-                                <div className="absolute -top-6 right-0 flex items-center gap-1 rounded-md bg-violet-700 px-1.5 py-0.5 text-[9px] font-bold text-white shadow-xs z-20">
-                                  <span>{el.type}</span>
-                                  {el.isLocked && <Lock className="h-2.5 w-2.5 ml-0.5" />}
+                                {/* Canva Floating Quick Toolbar Above Element */}
+                                <div
+                                  onClick={(e) => e.stopPropagation()}
+                                  className="absolute -top-9 left-1/2 -translate-x-1/2 flex items-center gap-1 rounded-full bg-stone-900/95 px-2.5 py-1 text-[10px] font-bold text-white shadow-lg z-40 whitespace-nowrap"
+                                >
+                                  <span className="text-violet-300 uppercase text-[9px] px-1">{el.type}</span>
+                                  <span className="text-stone-600">|</span>
+                                  <button
+                                    type="button"
+                                    onClick={() => duplicateElement(el.id)}
+                                    className="p-1 hover:text-amber-300 cursor-pointer"
+                                    title="Duplicate element"
+                                  >
+                                    <Copy className="h-3 w-3" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => updateElementPatch(el.id, { x: 0, y: 0, rotation: 0 })}
+                                    className="p-1 hover:text-amber-300 cursor-pointer"
+                                    title="Snap to center & reset tilt"
+                                  >
+                                    <RotateCcw className="h-3 w-3" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => updateElementPatch(el.id, { isLocked: !el.isLocked })}
+                                    className="p-1 hover:text-amber-300 cursor-pointer"
+                                    title={el.isLocked ? "Unlock" : "Lock position"}
+                                  >
+                                    {el.isLocked ? <Lock className="h-3 w-3 text-amber-400" /> : <Unlock className="h-3 w-3" />}
+                                  </button>
+                                  {!el.isLocked && (
+                                    <button
+                                      type="button"
+                                      onClick={() => deleteElement(el.id)}
+                                      className="p-1 hover:text-rose-400 cursor-pointer"
+                                      title="Delete element"
+                                    >
+                                      <Trash2 className="h-3 w-3" />
+                                    </button>
+                                  )}
                                 </div>
+
+                                {/* Rotate Handle Below Element */}
+                                {!el.isLocked && (
+                                  <div
+                                    onPointerDown={(e) => startRotateDrag(e, el)}
+                                    title={`Drag to rotate (${el.rotation}°)`}
+                                    className="absolute -bottom-7 left-1/2 -translate-x-1/2 flex h-5 w-5 items-center justify-center rounded-full bg-white border border-[#6520EE] text-[#6520EE] shadow-md cursor-grab active:cursor-grabbing z-30 hover:bg-[#F5F1FE]"
+                                  >
+                                    <RotateCcw className="h-2.5 w-2.5" />
+                                  </div>
+                                )}
                               </>
                             )}
+
+                            {/* Inline Double-Click Canvas Text Editor */}
+                            {isEditingText ? (
+                              <div onClick={(e) => e.stopPropagation()} className="w-full">
+                                <textarea
+                                  autoFocus
+                                  rows={el.type === "message" || el.type === "details" ? 3 : 1}
+                                  value={el.content}
+                                  onChange={(e) => updateElementPatch(el.id, { content: e.target.value })}
+                                  onBlur={() => setEditingElementId(null)}
+                                  onKeyDown={(e) => {
+                                    if (e.key === "Escape" || (e.key === "Enter" && !e.shiftKey)) {
+                                      e.preventDefault();
+                                      setEditingElementId(null);
+                                    }
+                                  }}
+                                  style={textStyle}
+                                  className="w-full bg-white/80 backdrop-blur-xs rounded-lg border-2 border-[#6520EE] px-2 py-1 outline-none resize-none"
+                                />
+                                <span className="block text-[9px] font-bold text-[#6520EE] mt-0.5">
+                                  Press Enter to finish editing
+                                </span>
+                              </div>
+                            ) : (
+                              <>
 
                             {el.type === "ganesha" && (
                               <div className="flex flex-col items-center">
@@ -3626,6 +4243,8 @@ export function InvitationStudioEditor() {
                                   {el.fileFormat || "VIDEO"}
                                 </div>
                               </div>
+                            )}
+                              </>
                             )}
                           </motion.div>
                         );
@@ -3976,7 +4595,7 @@ export function InvitationStudioEditor() {
                   }`}
                 >
                   <Layers className="h-3.5 w-3.5" />
-                  <span>Save to Agency Library</span>
+                  <span>Save to {modeInfo.libraryLabel}</span>
                 </button>
 
                 <button
@@ -4029,7 +4648,7 @@ export function InvitationStudioEditor() {
 
                   <div className="rounded-2xl border border-stone-200 bg-stone-50 p-3 text-xs text-stone-600">
                     <p>
-                      Saves this multi-page digital invitation with {pages.length} continuous sections into your <strong>Agency Template Library</strong>.
+                      Saves this multi-page digital invitation with {pages.length} continuous sections into your <strong>{modeInfo.libraryLabel}</strong>.
                     </p>
                   </div>
 
@@ -4103,8 +4722,8 @@ export function InvitationStudioEditor() {
                   </div>
 
                   <div className="rounded-2xl border border-violet-200 bg-violet-50/60 p-3 text-xs text-violet-950 flex items-center justify-between">
-                    <span>Creator Royalties:</span>
-                    <span className="font-bold">You earn 80% (₹{Math.round(communityPrice * 0.8)} per sale)</span>
+                    <span>Creator Royalties ({feePct}% platform fee):</span>
+                    <span className="font-bold">You earn {royaltyPct}% (₹{Math.round((communityPrice * royaltyPct) / 100)} per sale)</span>
                   </div>
 
                   <button

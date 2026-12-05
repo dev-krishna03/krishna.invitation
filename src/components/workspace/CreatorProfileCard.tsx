@@ -14,6 +14,8 @@ import {
   ShieldCheck,
   RefreshCw,
 } from "lucide-react";
+import { compressUploadAsset } from "@/lib/client-compressor";
+import { formatBytes } from "@/lib/svg-compressor";
 
 interface CreatorProfileProps {
   initialUser: {
@@ -58,23 +60,44 @@ export function CreatorProfileCard({ initialUser }: CreatorProfileProps) {
   const [avatarUrl, setAvatarUrl] = useState(initialUser.avatar_url || "");
   const [previewUrl, setPreviewUrl] = useState(initialUser.avatar_url || "");
   const [fileToUpload, setFileToUpload] = useState<File | null>(null);
+  const [originalFileSize, setOriginalFileSize] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<{ type: "success" | "error"; msg: string } | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  function handleFileSelect(e: React.ChangeEvent<HTMLInputElement>) {
+  async function handleFileSelect(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    if (file.size > 8 * 1024 * 1024) {
-      setFeedback({ type: "error", msg: "Image must be under 8MB" });
+    if (file.size > 15 * 1024 * 1024) {
+      setFeedback({ type: "error", msg: "Image must be under 15MB" });
       return;
     }
 
-    setFileToUpload(file);
-    const localUrl = URL.createObjectURL(file);
-    setPreviewUrl(localUrl);
-    setFeedback(null);
+    try {
+      const compressed = await compressUploadAsset(file, {
+        preset: "compact",
+        maxDimension: 512,
+        quality: 0.8,
+      });
+      setFileToUpload(compressed.file);
+      setOriginalFileSize(compressed.originalBytes);
+      const localUrl = URL.createObjectURL(compressed.file);
+      setPreviewUrl(localUrl);
+      if (compressed.savedPercent > 0) {
+        setFeedback({
+          type: "success",
+          msg: `Ready to save: compressed ${formatBytes(compressed.originalBytes)} → ${formatBytes(compressed.compressedBytes)} (-${compressed.savedPercent}%)`,
+        });
+      } else {
+        setFeedback(null);
+      }
+    } catch {
+      setFileToUpload(file);
+      setOriginalFileSize(file.size);
+      setPreviewUrl(URL.createObjectURL(file));
+      setFeedback(null);
+    }
   }
 
   function selectPreset(url: string) {
@@ -89,9 +112,10 @@ export function CreatorProfileCard({ initialUser }: CreatorProfileProps) {
 
     try {
       if (fileToUpload) {
-        // Multipart upload
+        // Multipart upload (already compressed on client)
         const fd = new FormData();
         fd.append("file", fileToUpload);
+        if (originalFileSize) fd.append("original_size", String(originalFileSize));
         if (name) fd.append("name", name);
 
         const res = await fetch("/api/workspace/profile/avatar", {
@@ -105,7 +129,11 @@ export function CreatorProfileCard({ initialUser }: CreatorProfileProps) {
         setAvatarUrl(data.avatar_url);
         setPreviewUrl(data.avatar_url);
         setFileToUpload(null);
-        setFeedback({ type: "success", msg: "Profile photo and details updated!" });
+        const savedInfo =
+          data.compression?.applied && data.compression.savedPercent > 0
+            ? ` (Saved ${data.compression.savedPercent}% storage: ${formatBytes(data.compression.compressedBytes)})`
+            : "";
+        setFeedback({ type: "success", msg: `Profile photo updated${savedInfo}!` });
       } else {
         // Direct update
         const res = await fetch("/api/workspace/profile/avatar", {

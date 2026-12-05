@@ -22,6 +22,18 @@ export async function PUT(req: Request) {
     update: { value: body.value as Prisma.InputJsonValue, updated_by_id: g.id },
     create: { key: body.key, value: body.value as Prisma.InputJsonValue, updated_by_id: g.id },
   });
+
+  // Keep Starter Free CreatorPlan synced with Super Admin template fee controls
+  if (body.key === "free_starting_templates_limit" && typeof body.value === "number") {
+    await prisma.creatorPlan
+      .updateMany({ where: { tier: "FREE" }, data: { max_templates_free: body.value } })
+      .catch(() => {});
+  } else if (body.key === "template_create_fee_inr" && typeof body.value === "number") {
+    await prisma.creatorPlan
+      .updateMany({ where: { tier: "FREE" }, data: { extra_template_price: body.value } })
+      .catch(() => {});
+  }
+
   await logAudit({ actorId: g.id, action: "setting.update", entityType: "SiteSetting", entityId: setting.id, oldValue: before, newValue: setting });
   return NextResponse.json({ setting });
 }

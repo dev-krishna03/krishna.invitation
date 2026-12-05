@@ -1,17 +1,26 @@
 import { prisma } from "@/lib/prisma";
+import { getTemplateFeeConfig } from "@/lib/template-fees";
+import { TemplateFeeControlCard } from "@/components/admin/TemplateFeeControlCard";
 import { CreatorPlansAdmin } from "./CreatorPlansAdmin";
 
 export default async function AdminCreatorPlansPage() {
-  const plans = await prisma.creatorPlan.findMany({ orderBy: { sort_order: "asc" } });
+  const [plans, feeConfig] = await Promise.all([
+    prisma.creatorPlan.findMany({ orderBy: { sort_order: "asc" } }),
+    getTemplateFeeConfig(),
+  ]);
+
   return (
-    <main className="p-8">
+    <main className="p-8 space-y-8">
       <div>
-        <h1 className="text-2xl font-semibold">Creator Plans</h1>
+        <h1 className="text-2xl font-semibold">Creator Plans &amp; Template Fees</h1>
         <p className="mt-1 text-sm text-stone-600">
-          Set the pricing tiers your creators choose from. Fees apply to future sales immediately.
+          Set the pricing tiers, template creation fees, and community explore fees your creators pay.
         </p>
       </div>
-      <div className="mt-6">
+
+      <TemplateFeeControlCard initialConfig={feeConfig} />
+
+      <div>
         <CreatorPlansAdmin
           plans={plans.map((p) => ({
             id: p.id,

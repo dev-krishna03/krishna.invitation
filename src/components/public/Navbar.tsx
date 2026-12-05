@@ -8,8 +8,8 @@ import { Sparkles, Menu, X, ArrowRight } from "lucide-react";
 
 const NAV_LINKS = [
   { href: "/gallery", label: "Templates" },
+  { href: "/editor", label: "Studio Editor" },
   { href: "/#features", label: "Features" },
-  { href: "/#sharing", label: "Sharing" },
   { href: "/pricing", label: "Pricing" },
   { href: "/affiliates", label: "Affiliates" },
   { href: "/about", label: "About" },

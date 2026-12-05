@@ -4,6 +4,7 @@ import fs from "node:fs/promises";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth-guard";
 import { uploadElementFile } from "@/lib/element-storage";
+import { optimizeServerUploadBuffer } from "@/lib/server-compressor";
 
 export async function GET() {
   const user = await requireUser();
@@ -33,12 +34,14 @@ export async function POST(req: Request) {
 
     let avatarUrl: string | null = null;
     let displayName: string | null = null;
+    let compressionStats = null;
 
     if (contentType.includes("multipart/form-data")) {
       const formData = await req.formData();
       const file = formData.get("file") as File | null;
       displayName = formData.get("name") as string | null;
       const rawUrl = formData.get("avatar_url") as string | null;
+      const originalSizeRaw = formData.get("original_size") as string | null;
 
       if (rawUrl) {
         avatarUrl = rawUrl.trim();
@@ -53,7 +56,16 @@ export async function POST(req: Request) {
           );
         }
 
-        const buffer = Buffer.from(await file.arrayBuffer());
+        const rawBuffer = Buffer.from(await file.arrayBuffer());
+        const clientOriginalBytes = originalSizeRaw ? Number(originalSizeRaw) : null;
+        const optimized = optimizeServerUploadBuffer({
+          buffer: rawBuffer,
+          ext,
+          clientOriginalBytes: Number.isFinite(clientOriginalBytes) ? clientOriginalBytes : null,
+          shouldCompress: true,
+        });
+        const buffer = optimized.buffer;
+        compressionStats = optimized.compression;
 
         // Upload using storage helper (Supabase or local public/uploads)
         try {
@@ -102,6 +114,7 @@ export async function POST(req: Request) {
       ok: true,
       user: updatedUser,
       avatar_url: updatedUser.avatar_url,
+      compression: compressionStats,
       message: "Profile updated successfully!",
     });
   } catch (error: unknown) {

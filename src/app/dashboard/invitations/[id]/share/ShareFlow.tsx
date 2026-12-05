@@ -4,6 +4,7 @@ import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Share2, Link2, CheckCircle2, Users, CreditCard, Clipboard, ExternalLink, ArrowLeft, Sparkles, UserCheck, Rocket } from "lucide-react";
 import { GuestCsvImporter } from "@/components/invite/GuestCsvImporter";
+import { NameBasedLinkGenerator } from "@/components/invite/NameBasedLinkGenerator";
 
 type Invitation = {
   id: string;
@@ -270,6 +271,14 @@ export function ShareFlow({ invitation }: { invitation: Invitation }) {
                   </p>
                   <CopyRow label="Public invitation link" value={publicUrl} />
 
+          <div className="mt-5">
+            <NameBasedLinkGenerator
+              invitationId={invitation.id}
+              invitationSlug={invitation.slug}
+              invitationTitle={invitation.title}
+            />
+          </div>
+
           <div className="mt-5 rounded-2xl border border-stone-100 bg-stone-50/70 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="text-xs text-stone-700">
               <span className="font-bold block">Need personalized links per guest?</span>
@@ -297,6 +306,14 @@ export function ShareFlow({ invitation }: { invitation: Invitation }) {
             Send this straight to your guests. No confirmation step, no per-user cap unless you set one.
           </p>
           <CopyRow label="Public invitation link" value={publicUrl} />
+
+          <div className="mt-5">
+            <NameBasedLinkGenerator
+              invitationId={invitation.id}
+              invitationSlug={invitation.slug}
+              invitationTitle={invitation.title}
+            />
+          </div>
 
           <div className="mt-5 rounded-2xl border border-stone-100 bg-stone-50/70 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="text-xs text-stone-700">

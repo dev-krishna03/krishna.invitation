@@ -2,6 +2,17 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { categoryForPath, limits, rateLimit } from "@/lib/rate-limit";
 
+function hasValidSupabaseEnv() {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  return Boolean(
+    url &&
+      key &&
+      url.startsWith("http") &&
+      !url.includes("placeholder.supabase.co"),
+  );
+}
+
 export async function updateSession(request: NextRequest) {
   const { pathname: path } = request.nextUrl;
   if (path.startsWith("/api/")) {
@@ -22,40 +33,44 @@ export async function updateSession(request: NextRequest) {
 
   let response = NextResponse.next({ request });
 
-  const supabase = createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-    {
-      cookies: {
-        getAll() {
-          return request.cookies.getAll();
-        },
-        setAll(cookiesToSet) {
-          cookiesToSet.forEach(({ name, value }) =>
-            request.cookies.set(name, value),
-          );
-          response = NextResponse.next({ request });
-          cookiesToSet.forEach(({ name, value, options }) =>
-            response.cookies.set(name, value, options),
-          );
-        },
-      },
-    },
-  );
-
   const rawDemo = request.cookies.get("demo_session")?.value;
   const demoSession = rawDemo ? decodeURIComponent(rawDemo) : undefined;
-  let user = null;
+  let user: any = null;
 
   if (demoSession) {
+    const role = demoSession.includes("admin")
+      ? "SUPER_ADMIN"
+      : demoSession.includes("agency")
+        ? "COMPANY_ADMIN"
+        : "USER";
     user = {
       id: demoSession,
       email: demoSession,
-      app_metadata: { role: demoSession.includes("admin") ? "SUPER_ADMIN" : "USER" },
-      user_metadata: { role: demoSession.includes("admin") ? "SUPER_ADMIN" : "USER" },
-    } as any;
-  } else {
+      app_metadata: { role },
+      user_metadata: { role },
+    };
+  } else if (hasValidSupabaseEnv()) {
     try {
+      const supabase = createServerClient(
+        process.env.NEXT_PUBLIC_SUPABASE_URL!,
+        process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+        {
+          cookies: {
+            getAll() {
+              return request.cookies.getAll();
+            },
+            setAll(cookiesToSet) {
+              cookiesToSet.forEach(({ name, value }) =>
+                request.cookies.set(name, value),
+              );
+              response = NextResponse.next({ request });
+              cookiesToSet.forEach(({ name, value, options }) =>
+                response.cookies.set(name, value, options),
+              );
+            },
+          },
+        },
+      );
       const {
         data: { user: supabaseUser },
       } = await supabase.auth.getUser();

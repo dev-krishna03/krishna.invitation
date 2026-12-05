@@ -162,6 +162,13 @@ export function TemplateRow({
       {/* Actions */}
       <div className="flex items-center justify-end gap-1.5">
         <Link
+          href={`/dashboard/templates/${state.id}/studio`}
+          className="inline-flex items-center gap-1 rounded-lg bg-[#6520EE] px-2.5 py-1.5 text-[11px] font-bold text-white hover:bg-[#5213D2]"
+          title="Design visually in Canva Studio"
+        >
+          <span>Studio</span>
+        </Link>
+        <Link
           href={`/dashboard/templates/${state.id}/edit`}
           className="inline-flex items-center gap-1 rounded-lg border border-stone-200 bg-white px-2.5 py-1.5 text-[11px] font-bold text-stone-700 hover:bg-stone-50"
         >

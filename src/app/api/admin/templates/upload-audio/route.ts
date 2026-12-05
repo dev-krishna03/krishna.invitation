@@ -28,13 +28,18 @@ export async function POST(req: Request) {
       .replace(ext, "");
     const fileName = `${Date.now()}-${safeName}${ext}`;
 
-    const uploadsDir = path.join(process.cwd(), "public", "audio", "uploads");
-    await fs.mkdir(uploadsDir, { recursive: true });
+    let publicUrl = "";
+    try {
+      if (process.env.VERCEL === "1") throw new Error("Read-only serverless FS");
+      const uploadsDir = path.join(process.cwd(), "public", "audio", "uploads");
+      await fs.mkdir(uploadsDir, { recursive: true });
 
-    const filePath = path.join(uploadsDir, fileName);
-    await fs.writeFile(filePath, buffer);
-
-    const publicUrl = `/audio/uploads/${fileName}`;
+      const filePath = path.join(uploadsDir, fileName);
+      await fs.writeFile(filePath, buffer);
+      publicUrl = `/audio/uploads/${fileName}`;
+    } catch {
+      publicUrl = `data:${file.type || "audio/mpeg"};base64,${buffer.toString("base64")}`;
+    }
 
     return NextResponse.json({
       ok: true,

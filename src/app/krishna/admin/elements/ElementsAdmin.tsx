@@ -24,7 +24,12 @@ import {
   CheckCircle2,
   X,
   FileCheck,
+  Minimize2,
+  Upload,
 } from "lucide-react";
+import { useRef } from "react";
+import { compressUploadAsset } from "@/lib/client-compressor";
+import { formatBytes as formatStorageBytes } from "@/lib/svg-compressor";
 
 export type ElementVM = {
   id: string;
@@ -53,6 +58,7 @@ const FORMATS = [
   "PNG",
   "JPG",
   "JPEG",
+  "WEBP",
   "GIF",
   "MP4",
   "MOV",
@@ -79,7 +85,49 @@ export function ElementsAdmin({ initial }: { initial: ElementVM[] }) {
   const [fileFormat, setFileFormat] = useState("SVG");
   const [isProOnly, setIsProOnly] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [uploadingCompressed, setUploadingCompressed] = useState(false);
+  const [uploadNotice, setUploadNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const adminFileInputRef = useRef<HTMLInputElement>(null);
+
+  const storageStats = useMemo(() => {
+    let totalBytes = 0;
+    let totalSaved = 0;
+    for (const el of items) {
+      totalBytes += Number(el.file_size || 0);
+      const comp = (el.default_props as Record<string, any> | null)?.compression;
+      if (comp && typeof comp.savedBytes === "number") {
+        totalSaved += comp.savedBytes;
+      }
+    }
+    return { totalBytes, totalSaved };
+  }, [items]);
+
+  async function handleAdminCompressAndUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    setUploadingCompressed(true);
+    setUploadNotice(null);
+    setError(null);
+    try {
+      const compressed = await compressUploadAsset(file, { preset: "balanced" });
+      const fd = new FormData();
+      fd.append("file", compressed.file);
+      fd.append("category", "platform-assets");
+      fd.append("original_size", String(compressed.originalBytes));
+      fd.append("compress", "true");
+      const res = await fetch("/api/elements/upload", { method: "POST", body: fd });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Failed to upload compressed element");
+      if (data.element) setItems((prev) => [data.element, ...prev]);
+      setUploadNotice(data.message || "Compressed asset uploaded!");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Upload failed");
+    } finally {
+      setUploadingCompressed(false);
+    }
+  }
 
   // Filtering
   const filtered = useMemo(() => {
@@ -183,7 +231,26 @@ export function ElementsAdmin({ initial }: { initial: ElementVM[] }) {
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              ref={adminFileInputRef}
+              type="file"
+              accept=".svg,.png,.jpg,.jpeg,.webp,.gif,.mp4,.mov,.webm,.mp3,.m4a,.wav"
+              className="hidden"
+              onChange={handleAdminCompressAndUpload}
+            />
+            <button
+              onClick={() => adminFileInputRef.current?.click()}
+              disabled={uploadingCompressed}
+              className="flex items-center gap-1.5 rounded-2xl border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 px-3.5 py-2.5 text-xs font-bold text-emerald-900 shadow-xs transition-colors cursor-pointer disabled:opacity-60"
+            >
+              {uploadingCompressed ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Minimize2 className="h-4 w-4 text-emerald-700" />
+              )}
+              <span>{uploadingCompressed ? "Compressing & Uploading…" : "Compress & Upload Asset"}</span>
+            </button>
             <button
               onClick={() => setShowAdd(true)}
               className="flex items-center gap-1.5 rounded-2xl bg-[#6520EE] hover:bg-[#5218c5] px-4 py-2.5 text-xs font-bold text-white shadow-xs transition-colors cursor-pointer"
@@ -192,6 +259,28 @@ export function ElementsAdmin({ initial }: { initial: ElementVM[] }) {
               <span>Add System Element</span>
             </button>
           </div>
+        </div>
+
+        {/* Storage & Compression Telemetry */}
+        <div className="mt-4 flex flex-wrap items-center gap-3 text-xs">
+          <div className="inline-flex items-center gap-1.5 rounded-xl bg-white border border-[#E5D9FC] px-3 py-1.5 font-semibold text-[#12042F]">
+            <Upload className="h-3.5 w-3.5 text-[#6520EE]" />
+            <span>Tracked Element Storage: {formatStorageBytes(storageStats.totalBytes)}</span>
+          </div>
+          <div className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-50 border border-emerald-200 px-3 py-1.5 font-bold text-emerald-800">
+            <Minimize2 className="h-3.5 w-3.5 text-emerald-600" />
+            <span>Saved by Compressor: {formatStorageBytes(storageStats.totalSaved)}</span>
+          </div>
+          {uploadNotice && (
+            <span className="rounded-xl bg-emerald-600 text-white px-3 py-1.5 font-bold text-[11px]">
+              {uploadNotice}
+            </span>
+          )}
+          {error && (
+            <span className="rounded-xl bg-rose-600 text-white px-3 py-1.5 font-bold text-[11px]">
+              {error}
+            </span>
+          )}
         </div>
 
         {/* Source Filter Tabs */}
@@ -406,7 +495,13 @@ export function ElementsAdmin({ initial }: { initial: ElementVM[] }) {
 
                       <div className="flex items-center justify-between text-stone-400 text-[9px] mt-0.5 font-mono">
                         <span>Size: {formatBytes(el.file_size)}</span>
-                        <span>Kind: {el.kind}</span>
+                        {(el.default_props as Record<string, any> | null)?.compression?.savedPercent > 0 ? (
+                          <span className="text-emerald-700 font-bold">
+                            -{((el.default_props as Record<string, any>).compression as { savedPercent: number }).savedPercent}% compressed
+                          </span>
+                        ) : (
+                          <span>Kind: {el.kind}</span>
+                        )}
                       </div>
                     </div>
                   </div>

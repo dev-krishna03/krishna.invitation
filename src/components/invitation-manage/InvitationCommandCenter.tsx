@@ -33,6 +33,7 @@ import {
   MessageCircle,
 } from "lucide-react";
 import { GuestCsvImporter } from "@/components/invite/GuestCsvImporter";
+import { NameBasedLinkGenerator } from "@/components/invite/NameBasedLinkGenerator";
 import { VersionHistoryDrawer } from "@/components/common/VersionHistoryDrawer";
 
 type Guest = {
@@ -533,6 +534,15 @@ export function InvitationCommandCenter({
             </div>
           </div>
 
+          {/* Name-Based Individual Personal Link Generator */}
+          <NameBasedLinkGenerator
+            invitationId={invitation.id}
+            invitationSlug={invitation.slug}
+            invitationTitle={invitation.title}
+            baseUrl={baseUrl}
+            onGuestSaved={(g) => setGuests((prev) => [g, ...prev])}
+          />
+
           {/* WhatsApp Message Template Customizer */}
           <div className="rounded-2xl border border-stone-200 bg-white p-4 shadow-2xs space-y-3">
             <div className="flex items-center justify-between">
@@ -805,14 +815,22 @@ export function InvitationCommandCenter({
                 </p>
               </div>
 
-              <button
-                onClick={handleSaveHostEditor}
-                disabled={isSaving}
-                className="inline-flex items-center gap-2 rounded-xl bg-rose-600 hover:bg-rose-700 px-5 py-2.5 text-xs font-bold text-white shadow-xs transition-all cursor-pointer disabled:opacity-50"
-              >
-                <Sparkles className="h-3.5 w-3.5" />
-                <span>{isSaving ? "Saving..." : "Publish Edits"}</span>
-              </button>
+              <div className="flex items-center gap-2">
+                <Link
+                  href={`/dashboard/editor?invitationId=${invitation.id}`}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#6520EE] hover:bg-[#5213D2] px-4 py-2.5 text-xs font-bold text-white shadow-xs transition-all"
+                >
+                  <span>Canva Visual Studio</span>
+                </Link>
+                <button
+                  onClick={handleSaveHostEditor}
+                  disabled={isSaving}
+                  className="inline-flex items-center gap-2 rounded-xl bg-rose-600 hover:bg-rose-700 px-5 py-2.5 text-xs font-bold text-white shadow-xs transition-all cursor-pointer disabled:opacity-50"
+                >
+                  <Sparkles className="h-3.5 w-3.5" />
+                  <span>{isSaving ? "Saving..." : "Publish Edits"}</span>
+                </button>
+              </div>
             </div>
 
             {saveSuccess && (

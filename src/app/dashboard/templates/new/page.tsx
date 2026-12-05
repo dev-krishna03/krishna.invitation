@@ -1,6 +1,8 @@
 import { createClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
+import { ensureCreatorSubscription } from "@/lib/workspace";
+import { getTemplateFeeConfig } from "@/lib/template-fees";
 import { NewTemplateWizard } from "./NewTemplateWizard";
 
 export default async function NewTemplatePage({
@@ -13,7 +15,7 @@ export default async function NewTemplatePage({
   if (!user) redirect("/login?next=/dashboard/templates/new");
 
   const sp = await searchParams;
-  const [invitations, community] = await Promise.all([
+  const [invitations, community, { plan }, currentTemplateCount, feeConfig] = await Promise.all([
     prisma.invitation.findMany({
       where: { user_id: user.id },
       select: { id: true, title: true, event_type: true, created_at: true },
@@ -25,16 +27,19 @@ export default async function NewTemplatePage({
       orderBy: { updated_at: "desc" },
       take: 24,
     }),
+    ensureCreatorSubscription(user.id),
+    prisma.template.count({ where: { owner_user_id: user.id } }),
+    getTemplateFeeConfig(),
   ]);
 
   return (
     <div className="space-y-6">
       <div>
         <h1 className="font-serif text-2xl sm:text-3xl font-bold tracking-tight text-stone-900">
-          New template
+          Create or Explore Templates
         </h1>
         <p className="mt-1 text-xs text-stone-500">
-          Pick how this template enters your workspace.
+          Start blank, explore &amp; import from the community marketplace, or save an existing invitation.
         </p>
       </div>
 
@@ -46,6 +51,10 @@ export default async function NewTemplatePage({
               ? "fromInvitation"
               : "blank"
         }
+        feeConfig={feeConfig}
+        currentTemplateCount={currentTemplateCount}
+        planMonthlyPrice={plan.monthly_price}
+        planMaxFree={plan.max_templates_free}
         invitations={invitations.map((i) => ({
           id: i.id,
           title: i.title,

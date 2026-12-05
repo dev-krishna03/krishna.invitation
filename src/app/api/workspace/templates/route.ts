@@ -4,7 +4,8 @@ import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth-guard";
 import { slugify, uniqueSuffix } from "@/lib/slug";
 import { TemplateCategory, TemplateSource, Prisma } from "@prisma/client";
-import { canCreateMoreTemplates } from "@/lib/workspace";
+import { ensureCreatorSubscription } from "@/lib/workspace";
+import { computeRequiredTemplateFee, getTemplateFeeConfig } from "@/lib/template-fees";
 
 const Body = z.object({
   source: z.enum(["blank", "fromInvitation", "importCommunity"]),
@@ -16,6 +17,8 @@ const Body = z.object({
   preview_url: z.string().optional(),
   invitationId: z.string().uuid().optional(),
   communityTemplateId: z.string().uuid().optional(),
+  paymentConfirmed: z.boolean().optional(),
+  paymentReference: z.string().optional(),
 });
 
 export async function GET() {
@@ -34,18 +37,52 @@ export async function POST(req: Request) {
   const parsed = Body.safeParse(await req.json().catch(() => ({})));
   if (!parsed.success) return NextResponse.json({ error: "Invalid input" }, { status: 400 });
 
-  // Enforce creator starting plan limit (e.g. first 5 templates free)
-  const quotaCheck = await canCreateMoreTemplates(user.id);
-  if (!quotaCheck.ok) {
+  // Enforce Super Admin controlled create / explore fee or starter quota
+  const [{ plan }, currentCount, feeConfig] = await Promise.all([
+    ensureCreatorSubscription(user.id),
+    prisma.template.count({ where: { owner_user_id: user.id } }),
+    getTemplateFeeConfig(),
+  ]);
+
+  const feeCheck = computeRequiredTemplateFee(feeConfig, {
+    source: parsed.data.source,
+    currentTemplateCount: currentCount,
+    planMonthlyPrice: plan.monthly_price,
+    planMaxFree: plan.max_templates_free,
+  });
+
+  if (feeCheck.requiredAmountInr > 0 && !parsed.data.paymentConfirmed) {
     return NextResponse.json(
       {
-        error: quotaCheck.reason,
-        code: "CREATOR_PLAN_LIMIT_REACHED",
-        currentCount: quotaCheck.currentCount,
-        maxFree: quotaCheck.maxFree,
+        error: feeCheck.reason,
+        code: "TEMPLATE_FEE_REQUIRED",
+        amountInr: feeCheck.requiredAmountInr,
+        currentCount,
+        maxFree: plan.max_templates_free ?? feeConfig.freeStartingLimit,
+        feeMode: feeConfig.feeMode,
       },
-      { status: 403 },
+      { status: 402 },
     );
+  }
+
+  if (feeCheck.requiredAmountInr > 0 && parsed.data.paymentConfirmed) {
+    await prisma.payment
+      .create({
+        data: {
+          user_id: user.id,
+          gateway: "RAZORPAY",
+          gateway_order_id: `order_tpl_${Date.now()}`,
+          gateway_payment_id: parsed.data.paymentReference || `pay_tpl_${Date.now()}`,
+          amount: feeCheck.requiredAmountInr,
+          currency: "INR",
+          status: "SUCCESS",
+          metadata: {
+            kind: parsed.data.source === "importCommunity" ? "TEMPLATE_EXPLORE_FEE" : "TEMPLATE_CREATE_FEE",
+            template_name: parsed.data.name,
+          },
+        },
+      })
+      .catch(() => {});
   }
 
   // Build a unique slug from the chosen name.

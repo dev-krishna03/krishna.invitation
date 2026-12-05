@@ -8,6 +8,7 @@ export const SUPPORTED_ELEMENT_FORMATS = [
   "PNG",
   "JPG",
   "JPEG",
+  "WEBP",
   "GIF",
   "MP4",
   "MOV",
@@ -45,6 +46,8 @@ export function detectMediaType(ext: string): {
     case "jpg":
     case "jpeg":
       return { format: "JPG", mediaType: "IMAGE", kind: "IMAGE", mimeType: "image/jpeg" };
+    case "webp":
+      return { format: "WEBP", mediaType: "IMAGE", kind: "IMAGE", mimeType: "image/webp" };
     case "gif":
       return { format: "GIF", mediaType: "IMAGE", kind: "IMAGE", mimeType: "image/gif" };
     case "mp4":
@@ -107,12 +110,16 @@ export async function uploadElementFile({
     }
   }
 
-  // Fallback to local persistent storage: public/uploads/elements/<userId>/
-  const localDir = path.join(process.cwd(), "public", "uploads", "elements", userId);
-  fs.mkdirSync(localDir, { recursive: true });
-  const localFileName = `${Date.now()}-${uniqueSuffix()}.${ext}`;
-  const localFilePath = path.join(localDir, localFileName);
-  fs.writeFileSync(localFilePath, buffer);
-
-  return `/uploads/elements/${userId}/${localFileName}`;
+  // Fallback to local persistent storage or inline Data URL on read-only serverless (Vercel)
+  try {
+    if (process.env.VERCEL === "1") throw new Error("Read-only serverless FS");
+    const localDir = path.join(process.cwd(), "public", "uploads", "elements", userId);
+    fs.mkdirSync(localDir, { recursive: true });
+    const localFileName = `${Date.now()}-${uniqueSuffix()}.${ext}`;
+    const localFilePath = path.join(localDir, localFileName);
+    fs.writeFileSync(localFilePath, buffer);
+    return `/uploads/elements/${userId}/${localFileName}`;
+  } catch {
+    return `data:${mimeType};base64,${buffer.toString("base64")}`;
+  }
 }

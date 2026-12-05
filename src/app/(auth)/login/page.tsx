@@ -51,7 +51,11 @@ function LoginForm() {
         }
       }
 
-      const redirectPath = targetEmail.includes("admin") ? "/krishna/admin" : next;
+      const redirectPath = targetEmail.includes("admin")
+        ? "/krishna/admin"
+        : targetEmail.includes("agency")
+          ? "/company"
+          : next;
       router.push(redirectPath);
       router.refresh();
     } catch (err: unknown) {
@@ -128,7 +132,7 @@ function LoginForm() {
         <p className="text-[11px] text-stone-600 mb-2.5 leading-relaxed">
           Click any role below to pre-fill credentials and sign in immediately with pre-seeded data:
         </p>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
           <button
             type="button"
             onClick={() => fillAndLogin("demo@krishnaweddings.com", "krishna2026")}
@@ -141,8 +145,26 @@ function LoginForm() {
               <div className="text-[11px] font-bold text-[#12042F] group-hover:text-[#6520EE] truncate">
                 Host &amp; Creator
               </div>
-              <div className="text-[10px] text-stone-500 font-mono truncate">
-                demo@krishnaweddings.com
+              <div className="text-[9px] text-stone-500 font-mono truncate">
+                demo@krishna...
+              </div>
+            </div>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => fillAndLogin("agency@krishnaweddings.com", "agency2026")}
+            className="flex items-center gap-2 px-3 py-2 rounded-xl bg-white border border-[#E5D9FC] hover:border-[#6520EE] hover:shadow-sm text-left transition-all cursor-pointer group"
+          >
+            <div className="h-7 w-7 rounded-lg bg-amber-50 text-amber-700 flex items-center justify-center shrink-0">
+              <Sparkles className="h-3.5 w-3.5" />
+            </div>
+            <div className="min-w-0">
+              <div className="text-[11px] font-bold text-[#12042F] group-hover:text-[#6520EE] truncate">
+                Agency Studio
+              </div>
+              <div className="text-[9px] text-stone-500 font-mono truncate">
+                agency@krishna...
               </div>
             </div>
           </button>
@@ -159,11 +181,17 @@ function LoginForm() {
               <div className="text-[11px] font-bold text-[#12042F] group-hover:text-[#6520EE] truncate">
                 Super Admin
               </div>
-              <div className="text-[10px] text-stone-500 font-mono truncate">
-                admin@krishnaweddings.com
+              <div className="text-[9px] text-stone-500 font-mono truncate">
+                admin@krishna...
               </div>
             </div>
           </button>
+        </div>
+        <div className="mt-2 flex items-center justify-between pt-2 border-t border-[#E5D9FC]/70 text-[10px]">
+          <span className="text-stone-500">Just browsing? Try the Canva-style editor directly:</span>
+          <Link href="/editor" className="font-bold text-[#6520EE] hover:underline">
+            Open Guest Studio Editor &rarr;
+          </Link>
         </div>
       </div>
 

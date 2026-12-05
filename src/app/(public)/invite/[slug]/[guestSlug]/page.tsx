@@ -5,6 +5,7 @@ import { getTemplate } from "@/templates/registry";
 import { RsvpForm } from "@/components/RsvpForm";
 import { EventEndedView } from "@/components/invite/EventEndedView";
 import { GuestExtrasSuite } from "@/components/invite/GuestExtrasSuite";
+import { humanizeGuestSlug } from "@/lib/guest-slug";
 
 type Params = Promise<{ slug: string; guestSlug: string }>;
 
@@ -47,6 +48,9 @@ export default async function GuestInvitePage({ params }: { params: Params }) {
     where: { invitation_id_slug: { invitation_id: invitation.id, slug: guestSlug } },
   });
 
+  // Always personalize the card even if sent via an instant name-based URL without pre-adding to DB
+  const effectiveGuestName = guest?.name || humanizeGuestSlug(guestSlug);
+
   const registered = getTemplate(invitation.template.slug);
   if (!registered) notFound();
   const { Component } = registered;
@@ -85,8 +89,17 @@ export default async function GuestInvitePage({ params }: { params: Params }) {
 
   return (
     <div className={invitation.is_protected ? "select-none" : ""}>
-      <Component data={data} guestName={guest?.name} mapApiKey={mapApiKey} locale={invitation.locale} />
-      <RsvpForm slug={slug} guestSlug={guestSlug} prefilledName={guest?.name} />
+      {/* Personalized Name-Based Guest Greeting Ribbon */}
+      <div className="bg-gradient-to-r from-[#12042F] via-[#311068] to-[#6520EE] px-4 py-2 text-center text-xs font-semibold text-white shadow-sm">
+        <span className="text-amber-300 mr-1.5">✦</span>
+        <span>Personal Invitation for </span>
+        <span className="font-bold text-amber-200 underline decoration-amber-400/60 underline-offset-4">
+          {effectiveGuestName}
+        </span>
+        <span className="text-amber-300 ml-1.5">✦</span>
+      </div>
+      <Component data={data} guestName={effectiveGuestName} mapApiKey={mapApiKey} locale={invitation.locale} />
+      <RsvpForm slug={slug} guestSlug={guestSlug} prefilledName={effectiveGuestName} />
       <GuestExtrasSuite
         invitationId={invitation.id}
         slug={slug}

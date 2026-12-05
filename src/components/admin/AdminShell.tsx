@@ -37,6 +37,7 @@ const NAV_ITEMS = [
   { href: "/krishna/admin/creator-economy", label: "Creator Economy & Bids", icon: Crown },
   { href: "/krishna/admin/event-bundles", label: "Event Bundles & Functions", icon: Boxes },
   { href: "/krishna/admin/templates", label: "Templates", icon: Palette },
+  { href: "/krishna/admin/editor", label: "Visual Studio Editor", icon: Sparkles },
   { href: "/krishna/admin/moderation", label: "Moderation", icon: ShieldCheck },
   { href: "/krishna/admin/elements", label: "Editor Elements", icon: Layers },
   { href: "/krishna/admin/event-types", label: "Occasions", icon: Sparkles },
@@ -69,6 +70,11 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     setLoggingOut(true);
     await fetch("/api/krishna", { method: "DELETE" }).catch(() => {});
     router.push("/krishna");
+  }
+
+  // Fullscreen Studio Editor mode
+  if (pathname === "/krishna/admin/editor") {
+    return <div className="h-screen w-screen overflow-hidden bg-white">{children}</div>;
   }
 
   // Find active item
@@ -107,7 +113,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
               </div>
               <div className="flex flex-col">
                 <span className="font-serif text-lg font-bold tracking-tight text-stone-900 group-hover:text-rose-700 transition-colors">
-                  Krishna Super Admin
+                  Invitation Super Admin
                 </span>
                 <span className="text-[10px] font-mono tracking-widest uppercase text-rose-700/80 font-semibold">
                   Root Governance
