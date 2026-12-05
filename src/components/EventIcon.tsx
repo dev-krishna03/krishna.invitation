@@ -71,6 +71,13 @@ export function EventIcon({
   className?: string;
   strokeWidth?: number;
 }) {
+  if (name && !MAP[name] && !/^[a-z0-9_-]+$/i.test(name.trim())) {
+    return (
+      <span className={`inline-flex items-center justify-center leading-none ${className ?? ""}`} aria-hidden>
+        {name}
+      </span>
+    );
+  }
   const Icon = (name && MAP[name]) || CircleDashed;
   return <Icon className={className} strokeWidth={strokeWidth} aria-hidden />;
 }

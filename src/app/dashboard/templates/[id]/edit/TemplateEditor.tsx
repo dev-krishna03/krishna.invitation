@@ -27,6 +27,7 @@ export function TemplateEditor({
   template,
   canSell,
   feePct,
+  occasionOptions = [],
 }: {
   template: {
     id: string;
@@ -47,6 +48,7 @@ export function TemplateEditor({
   };
   canSell: boolean;
   feePct: number;
+  occasionOptions?: { id: string; slug: string; name: string; parent_id: string | null }[];
 }) {
   const [name, setName] = useState(template.name);
   const [description, setDescription] = useState(template.description ?? "");
@@ -200,12 +202,45 @@ export function TemplateEditor({
                 </select>
               </Field>
 
-              <Field label="Event types (comma-separated slugs)">
-                <input
-                  value={eventTypesText}
-                  onChange={(e) => setEventTypesText(e.target.value)}
-                  className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm font-mono text-stone-900"
-                />
+              <Field label="Occasion Categories & Subcategories">
+                <div className="space-y-2">
+                  <input
+                    value={eventTypesText}
+                    onChange={(e) => setEventTypesText(e.target.value)}
+                    placeholder="e.g. wedding, haldi, mehndi"
+                    className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm font-mono text-stone-900"
+                  />
+                  {occasionOptions.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5">
+                      {occasionOptions.map((occ) => {
+                        const selectedSlugs = eventTypesText
+                          .split(",")
+                          .map((s) => s.trim())
+                          .filter(Boolean);
+                        const active = selectedSlugs.includes(occ.slug);
+                        return (
+                          <button
+                            key={occ.id}
+                            type="button"
+                            onClick={() => {
+                              const next = active
+                                ? selectedSlugs.filter((s) => s !== occ.slug)
+                                : [...selectedSlugs, occ.slug];
+                              setEventTypesText(next.join(", "));
+                            }}
+                            className={`rounded-full px-2.5 py-0.5 text-[10px] font-semibold cursor-pointer border ${
+                              active
+                                ? "bg-rose-600 text-white border-rose-600"
+                                : "bg-stone-50 text-stone-700 border-stone-200 hover:border-rose-300"
+                            }`}
+                          >
+                            {occ.parent_id ? `↳ ${occ.name}` : occ.name}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
               </Field>
             </div>
           </div>

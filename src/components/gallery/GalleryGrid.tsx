@@ -21,25 +21,55 @@ type Item = {
   slug: string;
   name: string;
   category: string;
+  event_types?: string[];
   description: string | null;
   thumbnail_url?: string | null;
   fromPrice?: { price: number; days: number } | null;
 };
 
-const OCCASION_CATEGORIES = [
-  { id: "ALL", label: "All Designs" },
-  { id: "Wedding", label: "Wedding & Pheras" },
-  { id: "Engagement", label: "Engagement & Roka" },
-  { id: "Birthday", label: "Birthday Celebrations" },
-  { id: "Baby Shower", label: "Baby Shower / Godh Bharai" },
-  { id: "Anniversary", label: "Anniversary Milestones" },
-  { id: "Housewarming", label: "Housewarming / Griha Pravesh" },
-  { id: "Festival", label: "Festival (Diwali, Eid, Navratri)" },
-  { id: "Corporate", label: "Corporate & Farewell" },
+type OccasionCategoryVM = {
+  id: string;
+  slug: string;
+  name: string;
+  icon: string | null;
+  subcategories: { id: string; slug: string; name: string; icon: string | null }[];
+};
+
+const FALLBACK_OCCASIONS: OccasionCategoryVM[] = [
+  { id: "wedding", slug: "wedding", name: "Wedding & Pheras", icon: null, subcategories: [] },
+  { id: "engagement", slug: "engagement", name: "Engagement & Roka", icon: null, subcategories: [] },
+  { id: "birthday", slug: "birthday", name: "Birthday Celebrations", icon: null, subcategories: [] },
+  { id: "baby-shower", slug: "baby-shower", name: "Baby Shower / Godh Bharai", icon: null, subcategories: [] },
+  { id: "anniversary", slug: "anniversary", name: "Anniversary Milestones", icon: null, subcategories: [] },
+  { id: "gruh-vastu", slug: "gruh-vastu", name: "Housewarming / Griha Pravesh", icon: null, subcategories: [] },
+  { id: "festival", slug: "festival", name: "Festival (Diwali, Eid, Navratri)", icon: null, subcategories: [] },
 ];
 
-export function GalleryGrid({ items }: { items: Item[] }) {
-  const [selectedCategory, setSelectedCategory] = useState("ALL");
+export function GalleryGrid({
+  items,
+  occasionCategories,
+  initialCategory,
+}: {
+  items: Item[];
+  occasionCategories?: OccasionCategoryVM[];
+  initialCategory?: string;
+}) {
+  const categories = occasionCategories && occasionCategories.length > 0 ? occasionCategories : FALLBACK_OCCASIONS;
+  const resolvedInitialParent = initialCategory
+    ? categories.find(
+        (c) =>
+          c.slug === initialCategory ||
+          c.subcategories.some((s) => s.slug === initialCategory),
+      )?.slug ?? "ALL"
+    : "ALL";
+  const resolvedInitialSub =
+    initialCategory &&
+    categories.some((c) => c.subcategories.some((s) => s.slug === initialCategory))
+      ? initialCategory
+      : "ALL";
+
+  const [selectedCategory, setSelectedCategory] = useState(resolvedInitialParent);
+  const [selectedSubcategory, setSelectedSubcategory] = useState(resolvedInitialSub);
   const [selectedStyle, setSelectedStyle] = useState("ALL");
   const [searchQuery, setSearchQuery] = useState("");
   const [activePlanModalItem, setActivePlanModalItem] = useState<Item | null>(null);
@@ -85,12 +115,27 @@ export function GalleryGrid({ items }: { items: Item[] }) {
     }
   }
 
+  const activeCategoryObj = categories.find((c) => c.slug === selectedCategory);
+
   const filtered = items.filter((t) => {
-    const matchesCategory =
-      selectedCategory === "ALL" ||
-      t.category.toLowerCase().includes(selectedCategory.toLowerCase()) ||
-      t.name.toLowerCase().includes(selectedCategory.toLowerCase()) ||
-      (t.description && t.description.toLowerCase().includes(selectedCategory.toLowerCase()));
+    const templateEvents = (t.event_types ?? []).map((e) => e.toLowerCase());
+    let matchesCategory = true;
+
+    if (selectedSubcategory !== "ALL") {
+      matchesCategory =
+        templateEvents.includes(selectedSubcategory.toLowerCase()) ||
+        t.name.toLowerCase().includes(selectedSubcategory.toLowerCase()) ||
+        Boolean(t.description?.toLowerCase().includes(selectedSubcategory.toLowerCase()));
+    } else if (selectedCategory !== "ALL") {
+      const subSlugs = activeCategoryObj?.subcategories.map((s) => s.slug.toLowerCase()) ?? [];
+      const catSlugLower = selectedCategory.toLowerCase();
+      matchesCategory =
+        templateEvents.includes(catSlugLower) ||
+        subSlugs.some((s) => templateEvents.includes(s)) ||
+        t.category.toLowerCase().includes(catSlugLower) ||
+        t.name.toLowerCase().includes(catSlugLower) ||
+        Boolean(t.description?.toLowerCase().includes(catSlugLower));
+    }
 
     const matchesStyle =
       selectedStyle === "ALL" ||
@@ -106,21 +151,70 @@ export function GalleryGrid({ items }: { items: Item[] }) {
 
   return (
     <div className="mt-8 space-y-6">
-      {/* Category Pills Slider - Balcony Pill Design */}
-      <div className="flex items-center gap-2 overflow-x-auto pb-2 border-b border-[#E5D9FC]/60">
-        {OCCASION_CATEGORIES.map((cat) => (
+      {/* Category Pills Slider - Driven by Super Admin Occasion Categories */}
+      <div className="space-y-2.5 border-b border-[#E5D9FC]/60 pb-3">
+        <div className="flex items-center gap-2 overflow-x-auto pb-1">
           <button
-            key={cat.id}
-            onClick={() => setSelectedCategory(cat.id)}
+            onClick={() => {
+              setSelectedCategory("ALL");
+              setSelectedSubcategory("ALL");
+            }}
             className={`rounded-full px-5 py-2 text-xs font-semibold whitespace-nowrap transition-all duration-200 cursor-pointer ${
-              selectedCategory === cat.id
+              selectedCategory === "ALL"
                 ? "bg-[#6520EE] text-white shadow-md shadow-[#6520EE]/20 font-bold"
                 : "bg-white text-stone-600 border border-[#E5D9FC] hover:bg-[#F5F1FE] hover:text-[#12042F]"
             }`}
           >
-            {cat.label}
+            All Designs
           </button>
-        ))}
+          {categories.map((cat) => (
+            <button
+              key={cat.id}
+              onClick={() => {
+                setSelectedCategory(cat.slug);
+                setSelectedSubcategory("ALL");
+              }}
+              className={`rounded-full px-5 py-2 text-xs font-semibold whitespace-nowrap transition-all duration-200 cursor-pointer ${
+                selectedCategory === cat.slug
+                  ? "bg-[#6520EE] text-white shadow-md shadow-[#6520EE]/20 font-bold"
+                  : "bg-white text-stone-600 border border-[#E5D9FC] hover:bg-[#F5F1FE] hover:text-[#12042F]"
+              }`}
+            >
+              {cat.name}
+            </button>
+          ))}
+        </div>
+
+        {activeCategoryObj && activeCategoryObj.subcategories.length > 0 && (
+          <div className="flex flex-wrap items-center gap-1.5 pt-1">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-stone-400 mr-1">
+              Subcategories:
+            </span>
+            <button
+              onClick={() => setSelectedSubcategory("ALL")}
+              className={`rounded-full px-3 py-1 text-[11px] font-semibold cursor-pointer ${
+                selectedSubcategory === "ALL"
+                  ? "bg-[#12042F] text-white"
+                  : "bg-[#F5F1FE] text-[#6520EE] hover:bg-[#EDE4FD]"
+              }`}
+            >
+              All {activeCategoryObj.name}
+            </button>
+            {activeCategoryObj.subcategories.map((sub) => (
+              <button
+                key={sub.id}
+                onClick={() => setSelectedSubcategory(sub.slug)}
+                className={`rounded-full px-3 py-1 text-[11px] font-semibold cursor-pointer ${
+                  selectedSubcategory === sub.slug
+                    ? "bg-[#12042F] text-white"
+                    : "bg-[#F5F1FE] text-[#6520EE] hover:bg-[#EDE4FD]"
+                }`}
+              >
+                {sub.name}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Controls: Search & Style Filter */}

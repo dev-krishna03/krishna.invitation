@@ -6,5 +6,15 @@ export async function GET() {
     where: { is_active: true },
     orderBy: [{ is_featured: "desc" }, { sort_order: "asc" }],
   });
-  return NextResponse.json({ eventTypes });
+
+  const topLevel = eventTypes
+    .filter((e) => !e.parent_id)
+    .map((cat) => ({
+      ...cat,
+      subcategories: eventTypes
+        .filter((sub) => sub.parent_id === cat.id)
+        .sort((a, b) => a.sort_order - b.sort_order),
+    }));
+
+  return NextResponse.json({ eventTypes, categories: topLevel });
 }

@@ -9,9 +9,15 @@ export default async function TemplateEditPage({ params }: { params: Promise<{ i
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/login?next=/dashboard/templates");
   const { id } = await params;
-  const template = await prisma.template.findUnique({ where: { id } });
+  const [template, { plan }, eventTypes] = await Promise.all([
+    prisma.template.findUnique({ where: { id } }),
+    ensureCreatorSubscription(user.id),
+    prisma.eventTypeConfig.findMany({
+      where: { is_active: true },
+      orderBy: [{ sort_order: "asc" }],
+    }),
+  ]);
   if (!template || template.owner_user_id !== user.id) notFound();
-  const { plan } = await ensureCreatorSubscription(user.id);
 
   return (
     <div className="space-y-6">
@@ -19,6 +25,12 @@ export default async function TemplateEditPage({ params }: { params: Promise<{ i
       <TemplateEditor
         canSell={plan.can_sell}
         feePct={plan.platform_fee_pct}
+        occasionOptions={eventTypes.map((e) => ({
+          id: e.id,
+          slug: e.slug,
+          name: e.name,
+          parent_id: e.parent_id,
+        }))}
         template={{
           id: template.id,
           name: template.name,

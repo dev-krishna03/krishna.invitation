@@ -9,22 +9,46 @@ export const metadata = {
   description: "Browse royal, minimalist, and traditional digital invitation templates for weddings, housewarmings, and celebrations.",
 };
 
-export default async function GalleryPage() {
-  const templates = await prisma.template.findMany({
-    where: { is_active: true },
-    include: { pricing: { where: { is_active: true }, orderBy: { duration_days: "asc" } } },
-    orderBy: [{ is_featured: "desc" }, { sort_order: "asc" }],
-  });
+export default async function GalleryPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ category?: string }>;
+}) {
+  const sp = await searchParams;
+  const [templates, eventTypes] = await Promise.all([
+    prisma.template.findMany({
+      where: { is_active: true },
+      include: { pricing: { where: { is_active: true }, orderBy: { duration_days: "asc" } } },
+      orderBy: [{ is_featured: "desc" }, { sort_order: "asc" }],
+    }),
+    prisma.eventTypeConfig.findMany({
+      where: { is_active: true },
+      orderBy: [{ is_featured: "desc" }, { sort_order: "asc" }],
+    }),
+  ]);
 
   const items = templates.map((t) => ({
     id: t.id,
     slug: t.slug,
     name: t.name,
     category: t.category,
+    event_types: t.event_types,
     description: t.description,
     thumbnail_url: t.thumbnail_url,
     fromPrice: t.pricing[0] ? { price: t.pricing[0].price, days: t.pricing[0].duration_days } : null,
   }));
+
+  const categories = eventTypes
+    .filter((e) => !e.parent_id)
+    .map((cat) => ({
+      id: cat.id,
+      slug: cat.slug,
+      name: cat.name,
+      icon: cat.icon,
+      subcategories: eventTypes
+        .filter((s) => s.parent_id === cat.id)
+        .map((s) => ({ id: s.id, slug: s.slug, name: s.name, icon: s.icon })),
+    }));
 
   return (
     <PublicPageShell>
@@ -45,7 +69,11 @@ export default async function GalleryPage() {
           </div>
         </Reveal>
 
-        <GalleryGrid items={items} />
+        <GalleryGrid
+          items={items}
+          occasionCategories={categories}
+          initialCategory={sp.category}
+        />
       </main>
     </PublicPageShell>
   );

@@ -16,7 +16,13 @@ type Template = {
   pricing: { duration_days: number; price: number; currency: string }[];
 };
 
-type EventType = { slug: string; name: string; icon: string | null };
+type EventType = {
+  id: string;
+  slug: string;
+  name: string;
+  icon: string | null;
+  parent_id: string | null;
+};
 
 const steps = ["Template", "Duration & Plans", "Custom Details", "Order Review"];
 
@@ -450,29 +456,93 @@ export function CreateWizard({ templates }: { templates: Template[] }) {
 
               <div>
                 <label className="block text-[11px] font-semibold text-[#12042F] mb-1">
-                  Occasion Type
+                  Occasion Category &amp; Subcategory
                 </label>
-                <select
-                  value={eventType}
-                  onChange={(e) => setEventType(e.target.value)}
-                  className="w-full rounded-2xl border border-[#E5D9FC] bg-white p-3 text-xs text-[#12042F] focus:outline-none focus:border-[#6520EE] focus:ring-1 focus:ring-[#6520EE] font-semibold"
-                >
-                  {eventTypes.length > 0 ? (
-                    eventTypes.map((v) => (
-                      <option key={v.slug} value={v.slug}>
-                        {v.icon ? `${v.icon} ` : ""}{v.name}
-                      </option>
-                    ))
-                  ) : (
-                    <>
-                      <option value="wedding">💍 Wedding &amp; Pheras</option>
-                      <option value="engagement">💍 Engagement &amp; Roka</option>
-                      <option value="birthday">🎂 Birthday Party</option>
-                      <option value="housewarming">🏡 Griha Pravesh</option>
-                      <option value="anniversary">🥂 Anniversary</option>
-                    </>
-                  )}
-                </select>
+                {(() => {
+                  const topCategories = eventTypes.filter((e) => !e.parent_id);
+                  const activeCat =
+                    topCategories.find((c) => c.slug === eventType) ||
+                    topCategories.find((c) =>
+                      eventTypes.some((s) => s.parent_id === c.id && s.slug === eventType),
+                    );
+                  const subOptions = activeCat
+                    ? eventTypes.filter((s) => s.parent_id === activeCat.id)
+                    : [];
+
+                  return (
+                    <div className="space-y-2">
+                      <select
+                        value={eventType}
+                        onChange={(e) => setEventType(e.target.value)}
+                        className="w-full rounded-2xl border border-[#E5D9FC] bg-white p-3 text-xs text-[#12042F] focus:outline-none focus:border-[#6520EE] focus:ring-1 focus:ring-[#6520EE] font-semibold"
+                      >
+                        {topCategories.length > 0 ? (
+                          topCategories.map((cat) => {
+                            const subs = eventTypes.filter((s) => s.parent_id === cat.id);
+                            if (subs.length === 0) {
+                              return (
+                                <option key={cat.slug} value={cat.slug}>
+                                  {cat.name}
+                                </option>
+                              );
+                            }
+                            return (
+                              <optgroup key={cat.slug} label={cat.name}>
+                                <option value={cat.slug}>{cat.name} (All)</option>
+                                {subs.map((sub) => (
+                                  <option key={sub.slug} value={sub.slug}>
+                                    ↳ {sub.name}
+                                  </option>
+                                ))}
+                              </optgroup>
+                            );
+                          })
+                        ) : (
+                          <>
+                            <option value="wedding">Wedding &amp; Pheras</option>
+                            <option value="engagement">Engagement &amp; Roka</option>
+                            <option value="birthday">Birthday Party</option>
+                            <option value="gruh-vastu">Griha Pravesh</option>
+                            <option value="anniversary">Anniversary</option>
+                          </>
+                        )}
+                      </select>
+
+                      {subOptions.length > 0 && activeCat && (
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-stone-400">
+                            Subcategories:
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => setEventType(activeCat.slug)}
+                            className={`rounded-full px-2.5 py-1 text-[10px] font-bold cursor-pointer ${
+                              eventType === activeCat.slug
+                                ? "bg-[#6520EE] text-white"
+                                : "bg-[#F5F1FE] text-[#6520EE]"
+                            }`}
+                          >
+                            All {activeCat.name}
+                          </button>
+                          {subOptions.map((sub) => (
+                            <button
+                              key={sub.slug}
+                              type="button"
+                              onClick={() => setEventType(sub.slug)}
+                              className={`rounded-full px-2.5 py-1 text-[10px] font-bold cursor-pointer ${
+                                eventType === sub.slug
+                                  ? "bg-[#6520EE] text-white"
+                                  : "bg-[#F5F1FE] text-[#6520EE] hover:bg-[#EDE4FD]"
+                              }`}
+                            >
+                              {sub.name}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
               </div>
 
               <div className="grid grid-cols-2 gap-3">

@@ -328,6 +328,27 @@ export function runDemoModelOp(model: string, method: string, args: RecordRow = 
           out._sum[k] = filtered.reduce((acc, r) => acc + (Number(r[k]) || 0), 0);
         }
       }
+      if (args._max && typeof args._max === "object") {
+        out._max = {};
+        for (const k of Object.keys(args._max)) {
+          const vals = filtered.map((r) => r[k]).filter((v) => v != null);
+          out._max[k] = vals.length > 0 ? vals.reduce((a, b) => (a > b ? a : b)) : null;
+        }
+      }
+      if (args._min && typeof args._min === "object") {
+        out._min = {};
+        for (const k of Object.keys(args._min)) {
+          const vals = filtered.map((r) => r[k]).filter((v) => v != null);
+          out._min[k] = vals.length > 0 ? vals.reduce((a, b) => (a < b ? a : b)) : null;
+        }
+      }
+      if (args._avg && typeof args._avg === "object") {
+        out._avg = {};
+        for (const k of Object.keys(args._avg)) {
+          const vals = filtered.map((r) => Number(r[k])).filter((v) => Number.isFinite(v));
+          out._avg[k] = vals.length > 0 ? vals.reduce((a, b) => a + b, 0) / vals.length : null;
+        }
+      }
       return out;
     }
     case "create": {
