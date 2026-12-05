@@ -35,7 +35,7 @@ export default async function InvitationManage({ params }: { params: Promise<{ i
     published_at: invitation.published_at?.toISOString() || null,
     expires_at: invitation.expires_at?.toISOString() || null,
     view_count: invitation.view_count,
-    data: (invitation.data as Record<string, any>) || {},
+    data: (invitation.data as Record<string, string | boolean | number | unknown[] | undefined>) || {},
     music_url: invitation.music_url,
     template: {
       id: invitation.template.id,

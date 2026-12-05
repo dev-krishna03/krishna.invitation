@@ -77,19 +77,45 @@ export function IntegrationsManagementView() {
   // Form states per integration id
   const [formData, setFormData] = useState<Record<string, FormState>>({});
 
-  useEffect(() => {
-    fetchIntegrations();
-    if (typeof window !== "undefined") {
-      setWebhookUrl(`${window.location.origin}/api/webhooks/whatsapp`);
+  async function loadIntegrationsData() {
+    const res = await fetch("/api/admin/integrations");
+    const json = await res.json();
+    if (json.integrations) {
+      setIntegrations(json.integrations);
+      const forms: Record<string, FormState> = {};
+      for (const i of json.integrations) {
+        forms[i.id] = {
+          api_key: i.credentials?.api_key || "",
+          sender_email: i.credentials?.sender_email || "invites@balcony.internal",
+          sender_name: i.credentials?.sender_name || "Balcony Invites",
+          project_url: i.credentials?.project_url || "",
+          anon_key: i.credentials?.anon_key || "",
+          service_role_key: i.credentials?.service_role_key || "",
+          phone_number_id: i.credentials?.phone_number_id || "",
+          waba_id: i.credentials?.waba_id || "",
+          access_token: i.credentials?.access_token || "",
+          display_phone_number: i.credentials?.display_phone_number || "+91 98765 43210",
+          webhook_verify_token:
+            i.credentials?.webhook_verify_token || "balcony_whatsapp_webhook_secret_2026",
+          default_template_name: i.credentials?.default_template_name || "wedding_invitation_v1",
+          test_recipient_phone: "+91 98765 43210",
+          enable_places: i.credentials?.enable_places !== "false",
+          enable_geocoding: i.credentials?.enable_geocoding !== "false",
+          environment: i.environment || "TEST",
+          is_active: i.is_active || false,
+          showKey: false,
+        };
+      }
+      setFormData(forms);
     }
-  }, []);
+  }
 
-  async function fetchIntegrations() {
-    setLoading(true);
-    try {
-      const res = await fetch("/api/admin/integrations");
-      const json = await res.json();
-      if (json.integrations) {
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/admin/integrations")
+      .then((res) => res.json())
+      .then((json) => {
+        if (cancelled || !json.integrations) return;
         setIntegrations(json.integrations);
         const forms: Record<string, FormState> = {};
         for (const i of json.integrations) {
@@ -116,7 +142,24 @@ export function IntegrationsManagementView() {
           };
         }
         setFormData(forms);
-      }
+      })
+      .catch((e) => console.error("Failed to fetch integrations:", e))
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    if (typeof window !== "undefined") {
+      const origin = window.location.origin;
+      queueMicrotask(() => setWebhookUrl(`${origin}/api/webhooks/whatsapp`));
+    }
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  async function fetchIntegrations() {
+    setLoading(true);
+    try {
+      await loadIntegrationsData();
     } catch (e) {
       console.error("Failed to fetch integrations:", e);
     } finally {
@@ -174,7 +217,7 @@ export function IntegrationsManagementView() {
     }
   }
 
-  async function handleTestIntegration(i: IntegrationData, payload?: Record<string, any>) {
+  async function handleTestIntegration(i: IntegrationData, payload?: Record<string, unknown>) {
     setTestingId(i.id);
     setTestResult(null);
     try {

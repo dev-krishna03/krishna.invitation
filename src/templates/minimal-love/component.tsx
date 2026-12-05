@@ -35,7 +35,7 @@ export default function MinimalLoveTemplate({ data, guestName }: TemplateProps) 
         variants={{ hidden: {}, show: { transition: { staggerChildren: 0.12 } } }}
       >
         <motion.p variants={fadeUp} className="text-xs uppercase tracking-[0.4em] text-emerald-700">
-          You're invited
+          You&apos;re invited
         </motion.p>
         <motion.h1 variants={fadeUp} className="mt-6 font-light tracking-tight text-5xl">
           {primary} <span className="text-neutral-400">+</span> {secondary}

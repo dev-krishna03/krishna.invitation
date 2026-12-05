@@ -45,7 +45,7 @@ export default function ContactPage() {
               <span>Host Support & Inquiries</span>
             </div>
             <h1 className="mt-4 font-serif text-3xl font-bold sm:text-5xl text-stone-900">
-              We're Here for Your Celebration
+              We&apos;re Here for Your Celebration
             </h1>
             <p className="mt-3 text-xs sm:text-sm text-stone-600 leading-relaxed">
               Have questions about customizing a design, corporate packages, or need assistance

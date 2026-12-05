@@ -268,14 +268,17 @@ export function AgencyFlowDashboard() {
 
   // Load any newly saved templates or purchases from localStorage
   useEffect(() => {
-    try {
-      const stored = localStorage.getItem("agency_template_library");
-      if (stored) {
-        setLibrary(JSON.parse(stored));
+    const id = requestAnimationFrame(() => {
+      try {
+        const stored = localStorage.getItem("agency_template_library");
+        if (stored) {
+          setLibrary(JSON.parse(stored));
+        }
+      } catch {
+        // ignore
       }
-    } catch {
-      // ignore
-    }
+    });
+    return () => cancelAnimationFrame(id);
   }, []);
 
   function saveLibrary(newLib: LibraryTemplate[]) {

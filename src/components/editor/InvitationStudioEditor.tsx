@@ -1005,7 +1005,9 @@ export function InvitationStudioEditor(props: StudioEditorProps = {}) {
       .then((res) => res.json())
       .then((data) => {
         if (data.elements) {
-          const custom = data.elements.filter((e: any) => e.owner_user_id || e.file_url);
+          const custom = (data.elements as CreatorUploadedItem[]).filter(
+            (e) => e.owner_user_id || e.file_url,
+          );
           if (custom.length > 0) {
             setCreatorElements(custom);
           }
@@ -1212,20 +1214,23 @@ export function InvitationStudioEditor(props: StudioEditorProps = {}) {
 
   // Restore saved local draft if any & register Ctrl+Z / Ctrl+Y shortcuts
   useEffect(() => {
-    try {
-      const savedRaw = localStorage.getItem(storageKey);
-      if (savedRaw && (!props.initialPages || props.initialPages.length === 0)) {
-        const parsed = JSON.parse(savedRaw);
-        if (Array.isArray(parsed?.pages) && parsed.pages.length > 0) {
-          _setPages(parsed.pages);
-          setHistory([parsed.pages]);
-          setHistoryIndex(0);
-          if (parsed.title) setTitle(parsed.title);
-          setSaveBadgeText("Draft loaded");
+    const id = requestAnimationFrame(() => {
+      try {
+        const savedRaw = localStorage.getItem(storageKey);
+        if (savedRaw && (!props.initialPages || props.initialPages.length === 0)) {
+          const parsed = JSON.parse(savedRaw);
+          if (Array.isArray(parsed?.pages) && parsed.pages.length > 0) {
+            _setPages(parsed.pages);
+            setHistory([parsed.pages]);
+            setHistoryIndex(0);
+            if (parsed.title) setTitle(parsed.title);
+            setSaveBadgeText("Draft loaded");
+          }
         }
-      }
-    } catch {}
-  }, [storageKey]);
+      } catch {}
+    });
+    return () => cancelAnimationFrame(id);
+  }, [storageKey, props.initialPages]);
 
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
@@ -1693,7 +1698,7 @@ export function InvitationStudioEditor(props: StudioEditorProps = {}) {
 
       setCompressionStatusText("Uploading optimized asset…");
       await uploadAndInsertElement(fileToUpload, originalBytes, savedPercent, ext);
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.warn("Upload endpoint warning, falling back to local memory:", err);
       if (file.type.startsWith("image/") || ext === "SVG") {
         const compressedFallback = autoCompressUploads
@@ -1719,7 +1724,7 @@ export function InvitationStudioEditor(props: StudioEditorProps = {}) {
       }
       setUploadFeedback({
         type: "error",
-        message: err.message || "Upload failed. Please try again.",
+        message: err instanceof Error ? err.message : "Upload failed. Please try again.",
       });
     } finally {
       setIsUploadingElement(false);
@@ -1923,9 +1928,9 @@ export function InvitationStudioEditor(props: StudioEditorProps = {}) {
               entityId={props.invitationId || props.templateId || "00000000-0000-0000-0000-000000000001"}
               onRestore={(snapshot) => {
                 if (snapshot?.pages && Array.isArray(snapshot.pages)) {
-                  setPages(snapshot.pages);
+                  setPages(snapshot.pages as InvitationPage[]);
                 }
-                if (snapshot?.title) setTitle(snapshot.title);
+                if (typeof snapshot?.title === "string") setTitle(snapshot.title);
               }}
             />
           </div>
@@ -3489,7 +3494,7 @@ export function InvitationStudioEditor(props: StudioEditorProps = {}) {
                       ].map((cat) => (
                         <button
                           key={cat.id}
-                          onClick={() => setFrameCategoryFilter(cat.id as any)}
+                          onClick={() => setFrameCategoryFilter(cat.id as typeof frameCategoryFilter)}
                           className={`px-2.5 py-1 rounded-lg text-[10px] font-semibold transition-all cursor-pointer ${
                             frameCategoryFilter === cat.id
                               ? "bg-violet-700 text-white font-bold shadow-xs"
@@ -3533,13 +3538,16 @@ export function InvitationStudioEditor(props: StudioEditorProps = {}) {
                             <div
                               style={{
                                 ...getFrameContainerStyle(frame.id, {
+                                  id: `preview-${frame.id}`,
+                                  type: "image",
+                                  content: frame.name,
                                   frameWidth: 64,
                                   frameHeight: frame.id === "circle" || frame.id === "diamond" ? 64 : 76,
                                   frameBorderWidth: 1.5,
                                   frameBorderColor: "#d97706",
                                   frameBorderStyle: "solid",
                                   frameShadow: "none",
-                                } as any),
+                                } as StudioElement),
                               }}
                               className="relative overflow-hidden bg-gradient-to-b from-[#87CEEB] to-[#90EE90] border border-amber-500/70 shadow-xs"
                             >
@@ -3649,7 +3657,7 @@ export function InvitationStudioEditor(props: StudioEditorProps = {}) {
                             key={f.id}
                             onClick={() => {
                               addElement("image", f.name, {
-                                frameShape: f.id as any,
+                                frameShape: f.id as ImageFrameShape,
                                 imageUrl: SAMPLE_UPLOADED_PHOTOS[0].url,
                                 frameWidth: 170,
                                 frameHeight: 210,

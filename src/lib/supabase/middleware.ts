@@ -35,7 +35,12 @@ export async function updateSession(request: NextRequest) {
 
   const rawDemo = request.cookies.get("demo_session")?.value;
   const demoSession = rawDemo ? decodeURIComponent(rawDemo) : undefined;
-  let user: any = null;
+  let user: {
+    id: string;
+    email?: string;
+    app_metadata?: Record<string, unknown>;
+    user_metadata?: Record<string, unknown>;
+  } | null = null;
 
   if (demoSession) {
     const role = demoSession.includes("admin")

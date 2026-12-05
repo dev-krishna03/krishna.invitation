@@ -32,6 +32,7 @@ type Props = {
 type Petal = {
   id: number;
   x: number;
+  driftX: number;
   delay: number;
   duration: number;
   size: number;
@@ -53,15 +54,19 @@ export function InteractiveTemplatePreview({
 
   // Generate petals
   useEffect(() => {
-    const list: Petal[] = Array.from({ length: 18 }).map((_, i) => ({
-      id: i,
-      x: Math.random() * 100,
-      delay: Math.random() * 5,
-      duration: 6 + Math.random() * 6,
-      size: 14 + Math.random() * 14,
-      rotate: Math.random() * 360,
-    }));
-    setPetals(list);
+    const id = requestAnimationFrame(() => {
+      const list: Petal[] = Array.from({ length: 18 }).map((_, i) => ({
+        id: i,
+        x: Math.random() * 100,
+        driftX: Math.random() * 10 - 5,
+        delay: Math.random() * 5,
+        duration: 6 + Math.random() * 6,
+        size: 14 + Math.random() * 14,
+        rotate: Math.random() * 360,
+      }));
+      setPetals(list);
+    });
+    return () => cancelAnimationFrame(id);
   }, []);
 
   function triggerPetalShower() {
@@ -69,6 +74,7 @@ export function InteractiveTemplatePreview({
     const burst: Petal[] = Array.from({ length: 15 }).map((_, i) => ({
       id: Date.now() + i,
       x: Math.random() * 100,
+      driftX: Math.random() * 10 - 5,
       delay: Math.random() * 1.5,
       duration: 4 + Math.random() * 4,
       size: 16 + Math.random() * 12,
@@ -117,7 +123,7 @@ export function InteractiveTemplatePreview({
             initial={{ y: -40, x: `${p.x}vw`, opacity: 0, rotate: 0 }}
             animate={{
               y: "105vh",
-              x: [`${p.x}vw`, `${p.x + (Math.random() * 10 - 5)}vw`, `${p.x}vw`],
+              x: [`${p.x}vw`, `${p.x + p.driftX}vw`, `${p.x}vw`],
               opacity: [0, 0.85, 0.85, 0],
               rotate: p.rotate + 360,
             }}
@@ -378,7 +384,7 @@ export function InteractiveTemplatePreview({
                       {primaryName} & {secondaryName}
                     </h2>
                     <p className="mt-2 text-xs sm:text-sm text-stone-600 italic max-w-md mx-auto">
-                      "Two souls with but a single thought, two hearts that beat as one."
+                      &ldquo;Two souls with but a single thought, two hearts that beat as one.&rdquo;
                     </p>
                   </div>
 

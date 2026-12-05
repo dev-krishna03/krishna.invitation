@@ -48,14 +48,18 @@ export function EventBundlesView() {
   const [bundleTiers, setBundleTiers] = useState<BundleTier[]>([]);
   const [loading, setLoading] = useState(true);
 
+  async function fetchBundlesData() {
+    const res = await fetch("/api/admin/event-bundles");
+    const d = await res.json();
+    if (d.bundledInvitations) setBundledInvs(d.bundledInvitations);
+    if (d.standardFunctions) setFunctions(d.standardFunctions);
+    if (d.bundleTiers) setBundleTiers(d.bundleTiers);
+  }
+
   async function loadData() {
     setLoading(true);
     try {
-      const res = await fetch("/api/admin/event-bundles");
-      const d = await res.json();
-      if (d.bundledInvitations) setBundledInvs(d.bundledInvitations);
-      if (d.standardFunctions) setFunctions(d.standardFunctions);
-      if (d.bundleTiers) setBundleTiers(d.bundleTiers);
+      await fetchBundlesData();
     } catch (e) {
       console.error(e);
     } finally {
@@ -64,7 +68,22 @@ export function EventBundlesView() {
   }
 
   useEffect(() => {
-    loadData();
+    let cancelled = false;
+    fetch("/api/admin/event-bundles")
+      .then((res) => res.json())
+      .then((d) => {
+        if (cancelled) return;
+        if (d.bundledInvitations) setBundledInvs(d.bundledInvitations);
+        if (d.standardFunctions) setFunctions(d.standardFunctions);
+        if (d.bundleTiers) setBundleTiers(d.bundleTiers);
+      })
+      .catch((e) => console.error(e))
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   return (

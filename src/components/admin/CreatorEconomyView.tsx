@@ -108,16 +108,20 @@ export function CreatorEconomyView() {
   const [utrInput, setUtrInput] = useState("");
   const [notesInput, setNotesInput] = useState("");
 
+  async function fetchEconomyData() {
+    const res = await fetch("/api/admin/creator-economy");
+    const d = await res.json();
+    if (d.customRequests) setCustomRequests(d.customRequests);
+    if (d.conciergeOrders) setConciergeOrders(d.conciergeOrders);
+    if (d.affiliatePartners) setAffiliates(d.affiliatePartners);
+    if (d.payoutRequests) setPayoutRequests(d.payoutRequests);
+    if (d.creatorTiers) setTiers(d.creatorTiers);
+  }
+
   async function loadData() {
     setLoading(true);
     try {
-      const res = await fetch("/api/admin/creator-economy");
-      const d = await res.json();
-      if (d.customRequests) setCustomRequests(d.customRequests);
-      if (d.conciergeOrders) setConciergeOrders(d.conciergeOrders);
-      if (d.affiliatePartners) setAffiliates(d.affiliatePartners);
-      if (d.payoutRequests) setPayoutRequests(d.payoutRequests);
-      if (d.creatorTiers) setTiers(d.creatorTiers);
+      await fetchEconomyData();
     } catch (e) {
       console.error(e);
     } finally {
@@ -126,7 +130,24 @@ export function CreatorEconomyView() {
   }
 
   useEffect(() => {
-    loadData();
+    let cancelled = false;
+    fetch("/api/admin/creator-economy")
+      .then((res) => res.json())
+      .then((d) => {
+        if (cancelled) return;
+        if (d.customRequests) setCustomRequests(d.customRequests);
+        if (d.conciergeOrders) setConciergeOrders(d.conciergeOrders);
+        if (d.affiliatePartners) setAffiliates(d.affiliatePartners);
+        if (d.payoutRequests) setPayoutRequests(d.payoutRequests);
+        if (d.creatorTiers) setTiers(d.creatorTiers);
+      })
+      .catch((e) => console.error(e))
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   async function updateConciergeStatus(order_id: string, status: string) {

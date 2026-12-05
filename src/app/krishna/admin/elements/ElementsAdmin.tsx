@@ -95,7 +95,7 @@ export function ElementsAdmin({ initial }: { initial: ElementVM[] }) {
     let totalSaved = 0;
     for (const el of items) {
       totalBytes += Number(el.file_size || 0);
-      const comp = (el.default_props as Record<string, any> | null)?.compression;
+      const comp = (el.default_props as { compression?: { savedBytes?: number } } | null)?.compression;
       if (comp && typeof comp.savedBytes === "number") {
         totalSaved += comp.savedBytes;
       }
@@ -495,9 +495,9 @@ export function ElementsAdmin({ initial }: { initial: ElementVM[] }) {
 
                       <div className="flex items-center justify-between text-stone-400 text-[9px] mt-0.5 font-mono">
                         <span>Size: {formatBytes(el.file_size)}</span>
-                        {(el.default_props as Record<string, any> | null)?.compression?.savedPercent > 0 ? (
+                        {((el.default_props as { compression?: { savedPercent?: number } } | null)?.compression?.savedPercent ?? 0) > 0 ? (
                           <span className="text-emerald-700 font-bold">
-                            -{((el.default_props as Record<string, any>).compression as { savedPercent: number }).savedPercent}% compressed
+                            -{(el.default_props as { compression: { savedPercent: number } }).compression.savedPercent}% compressed
                           </span>
                         ) : (
                           <span>Kind: {el.kind}</span>

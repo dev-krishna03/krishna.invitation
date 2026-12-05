@@ -26,12 +26,14 @@ function globalForDemoSticky() {
 }
 
 function createResilientPrisma(): PrismaClient {
-  const modelCache = new Map<string, any>();
+  const modelCache = new Map<string, Record<string, (...args: unknown[]) => Promise<unknown>>>();
+  type DynamicRecord = Record<string, unknown>;
+  type DynamicDelegate = Record<string, (args?: Record<string, unknown>) => Promise<unknown>>;
 
   const rootHandler: ProxyHandler<object> = {
     get(_target, prop: string) {
       if (prop === "$transaction") {
-        return async (arg: any) => {
+        return async (arg: ((tx: PrismaClient) => Promise<unknown>) | Promise<unknown>[]) => {
           const raw = getRawPrisma();
           if (!raw) {
             if (typeof arg === "function") return arg(resilientPrisma);
@@ -40,9 +42,9 @@ function createResilientPrisma(): PrismaClient {
           }
           try {
             if (typeof arg === "function") {
-              return await raw.$transaction(arg);
+              return await (raw.$transaction as unknown as (fn: (tx: PrismaClient) => Promise<unknown>) => Promise<unknown>)(arg);
             }
-            return await raw.$transaction(arg);
+            return await (raw.$transaction as (p: Promise<unknown>[]) => Promise<unknown[]>)(arg);
           } catch (err) {
             if (isDatabaseUnavailableError(err)) {
               globalForPrisma.demoModeSticky = true;
@@ -55,13 +57,14 @@ function createResilientPrisma(): PrismaClient {
       }
 
       if (prop === "$queryRaw" || prop === "$executeRaw" || prop === "$connect" || prop === "$disconnect") {
-        return async (...args: any[]) => {
+        return async (...args: unknown[]) => {
           const raw = getRawPrisma();
           if (!raw) {
             return prop === "$queryRaw" ? [{ ok: 1 }] : 0;
           }
           try {
-            return await (raw as any)[prop](...args);
+            const fn = (raw as unknown as Record<string, (...a: unknown[]) => Promise<unknown>>)[prop];
+            return await fn.apply(raw, args);
           } catch (err) {
             if (isDatabaseUnavailableError(err)) {
               globalForPrisma.demoModeSticky = true;
@@ -74,7 +77,7 @@ function createResilientPrisma(): PrismaClient {
 
       if (typeof prop === "symbol" || prop.startsWith("_")) {
         const raw = getRawPrisma();
-        return raw ? (raw as any)[prop] : undefined;
+        return raw ? (raw as unknown as DynamicRecord)[prop] : undefined;
       }
 
       if (!modelCache.has(prop)) {
@@ -82,13 +85,14 @@ function createResilientPrisma(): PrismaClient {
           {},
           {
             get(_mTarget, method: string) {
-              return async (args?: Record<string, any>) => {
+              return async (args?: Record<string, unknown>) => {
                 const raw = getRawPrisma();
                 if (!raw) {
                   return runDemoModelOp(prop, method, args);
                 }
                 try {
-                  return await (raw as any)[prop][method](args);
+                  const delegate = (raw as unknown as Record<string, DynamicDelegate>)[prop];
+                  return await delegate[method](args);
                 } catch (err) {
                   if (isDatabaseUnavailableError(err)) {
                     globalForPrisma.demoModeSticky = true;

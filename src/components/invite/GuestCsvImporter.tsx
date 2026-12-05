@@ -69,7 +69,7 @@ export function GuestCsvImporter({
         v.replace(/^"(.*)"$/, "$1").trim()
       );
 
-      const guest: any = { plus_ones: 0 };
+      const guest: ParsedGuest = { name: "", plus_ones: 0 };
       headers.forEach((h, idx) => {
         const val = values[idx] || "";
         if (h.includes("name")) guest.name = val;

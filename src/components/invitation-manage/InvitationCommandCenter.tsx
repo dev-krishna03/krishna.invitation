@@ -51,6 +51,26 @@ type Guest = {
   viewed_at: string | null;
 };
 
+type InvitationContentData = {
+  invocation?: string;
+  primaryName?: string;
+  secondaryName?: string;
+  eventDate?: string;
+  eventTime?: string;
+  venueName?: string;
+  venueAddress?: string;
+  welcomeMessage?: string;
+  familyBlessings?: string;
+  mapUrl?: string;
+  giftUpiId?: string;
+  giftNotes?: string;
+  primaryColor?: string;
+  showRsvp?: boolean;
+  showMusic?: boolean;
+  showMap?: boolean;
+  [key: string]: string | boolean | number | unknown[] | undefined;
+};
+
 type Invitation = {
   id: string;
   title: string;
@@ -60,7 +80,7 @@ type Invitation = {
   published_at: string | null;
   expires_at: string | null;
   view_count: number;
-  data: Record<string, any>;
+  data: InvitationContentData;
   music_url: string | null;
   template: {
     id: string;
@@ -86,7 +106,7 @@ export function InvitationCommandCenter({
   const [activeTab, setActiveTab] = useState<"whatsapp" | "editor" | "addons" | "analytics">("whatsapp");
 
   // Invitation state
-  const [invData, setInvData] = useState<Record<string, any>>(invitation.data || {});
+  const [invData, setInvData] = useState<InvitationContentData>(invitation.data || {});
   const [invTitle, setInvTitle] = useState(invitation.title);
   const [isSaving, setIsSaving] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState<string | null>(null);
@@ -113,9 +133,10 @@ export function InvitationCommandCenter({
   const [csvText, setCsvText] = useState("");
 
   // Validity calculation
+  const [nowTs] = useState(() => Date.now());
   const expiresAt = invitation.expires_at ? new Date(invitation.expires_at) : null;
-  const isExpired = expiresAt ? expiresAt.getTime() <= Date.now() : false;
-  const daysRemaining = expiresAt ? Math.max(0, Math.ceil((expiresAt.getTime() - Date.now()) / (1000 * 60 * 60 * 24))) : null;
+  const isExpired = expiresAt ? expiresAt.getTime() <= nowTs : false;
+  const daysRemaining = expiresAt ? Math.max(0, Math.ceil((expiresAt.getTime() - nowTs) / (1000 * 60 * 60 * 24))) : null;
 
   // WhatsApp Message Template
   const [waTemplate, setWaTemplate] = useState(

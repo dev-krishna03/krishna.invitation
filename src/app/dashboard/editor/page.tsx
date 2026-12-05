@@ -41,7 +41,7 @@ export default async function DashboardEditorPage({
       initialTitle = inv.title;
       initialTemplateSlug = inv.template?.slug;
       backHref = `/dashboard/invitations/${inv.id}`;
-      const d = inv.data as Record<string, any> | null;
+      const d = inv.data as { studioPages?: InvitationPage[] } | null;
       if (d?.studioPages && Array.isArray(d.studioPages)) {
         initialPages = d.studioPages;
       }

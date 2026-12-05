@@ -56,15 +56,19 @@ export function TrustSafetyView() {
   const [actionLoading, setActionLoading] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
 
+  async function fetchTrustData() {
+    const res = await fetch("/api/admin/trust-safety");
+    const d = await res.json();
+    if (d.copyrightReports) setReports(d.copyrightReports);
+    if (d.creatorStrikes) setStrikes(d.creatorStrikes);
+    if (d.flaggedWishes) setFlaggedWishes(d.flaggedWishes);
+    if (d.dpdpStats) setDpdpStats(d.dpdpStats);
+  }
+
   async function loadData() {
     setLoading(true);
     try {
-      const res = await fetch("/api/admin/trust-safety");
-      const d = await res.json();
-      if (d.copyrightReports) setReports(d.copyrightReports);
-      if (d.creatorStrikes) setStrikes(d.creatorStrikes);
-      if (d.flaggedWishes) setFlaggedWishes(d.flaggedWishes);
-      if (d.dpdpStats) setDpdpStats(d.dpdpStats);
+      await fetchTrustData();
     } catch (e) {
       console.error(e);
     } finally {
@@ -73,7 +77,23 @@ export function TrustSafetyView() {
   }
 
   useEffect(() => {
-    loadData();
+    let cancelled = false;
+    fetch("/api/admin/trust-safety")
+      .then((res) => res.json())
+      .then((d) => {
+        if (cancelled) return;
+        if (d.copyrightReports) setReports(d.copyrightReports);
+        if (d.creatorStrikes) setStrikes(d.creatorStrikes);
+        if (d.flaggedWishes) setFlaggedWishes(d.flaggedWishes);
+        if (d.dpdpStats) setDpdpStats(d.dpdpStats);
+      })
+      .catch((e) => console.error(e))
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   async function resolveCopyright(report_id: string, resolution: "UPHELD" | "DISMISSED") {

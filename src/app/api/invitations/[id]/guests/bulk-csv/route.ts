@@ -47,7 +47,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   const usedSlugs = new Set(existingGuests.map((g) => g.slug));
 
   const rawRows = parsed.data.guests;
-  const createdGuests: any[] = [];
+  const createdGuests: Record<string, unknown>[] = [];
   const errors: { row: number; name: string; error: string }[] = [];
 
   for (let idx = 0; idx < rawRows.length; idx++) {

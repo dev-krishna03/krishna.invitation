@@ -55,19 +55,34 @@ export function CustomRequestsHub({ currentUserId }: { currentUserId: string }) 
   const [bidProposal, setBidProposal] = useState("");
   const [bidDays, setBidDays] = useState(3);
 
+  async function fetchRequestsData() {
+    const res = await fetch("/api/custom-requests");
+    const d = await res.json();
+    if (d.requests) setRequests(d.requests);
+  }
+
   async function loadRequests() {
     setLoading(true);
     try {
-      const res = await fetch("/api/custom-requests");
-      const d = await res.json();
-      if (d.requests) setRequests(d.requests);
+      await fetchRequestsData();
     } finally {
       setLoading(false);
     }
   }
 
   useEffect(() => {
-    loadRequests();
+    let cancelled = false;
+    fetch("/api/custom-requests")
+      .then((res) => res.json())
+      .then((d) => {
+        if (!cancelled && d.requests) setRequests(d.requests);
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   async function handleCreateRequest(e: React.FormEvent) {

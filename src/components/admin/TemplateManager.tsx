@@ -290,7 +290,7 @@ export function TemplateManager({ initialTemplates }: { initialTemplates: Templa
               {templates.length === 0 ? (
                 <tr>
                   <td colSpan={7} className="px-5 py-8 text-center text-stone-500">
-                    No templates registered. Click "Add New Template" above.
+                    No templates registered. Click &quot;Add New Template&quot; above.
                   </td>
                 </tr>
               ) : (

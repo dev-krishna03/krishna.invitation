@@ -39,7 +39,7 @@ export async function POST(req: Request) {
         ? "agency@krishnaweddings.com"
         : "demo@krishnaweddings.com";
 
-    let dbUser = await prisma.user.findFirst({
+    const dbUser = await prisma.user.findFirst({
       where: {
         OR: [
           { email: targetEmail },
@@ -54,24 +54,21 @@ export async function POST(req: Request) {
       },
     });
 
-    if (!dbUser) {
-      dbUser =
-        (DEMO_USERS.find((u) => u.email === targetEmail) as any) ||
-        (DEMO_USERS[0] as any);
-    }
+    const resolvedUser =
+      dbUser ?? DEMO_USERS.find((u) => u.email === targetEmail) ?? DEMO_USERS[0];
 
     const response = NextResponse.json({
       ok: true,
       user: {
-        id: dbUser?.id,
-        email: dbUser?.email || targetEmail,
-        name: dbUser?.name,
-        role: dbUser?.role || (isDemoAdmin ? "SUPER_ADMIN" : isDemoAgency ? "COMPANY_ADMIN" : "USER"),
+        id: resolvedUser.id,
+        email: resolvedUser.email || targetEmail,
+        name: resolvedUser.name,
+        role: resolvedUser.role || (isDemoAdmin ? "SUPER_ADMIN" : isDemoAgency ? "COMPANY_ADMIN" : "USER"),
       },
     });
 
     // Set demo session cookie (valid for 7 days)
-    response.cookies.set("demo_session", dbUser?.email || targetEmail, {
+    response.cookies.set("demo_session", resolvedUser.email || targetEmail, {
       path: "/",
       maxAge: 60 * 60 * 24 * 7,
       sameSite: "lax",
@@ -97,7 +94,10 @@ export async function POST(req: Request) {
     const { data, error } = await supabase.auth.signInWithPassword(parsed.data);
     if (error) return NextResponse.json({ error: error.message }, { status: 401 });
     return NextResponse.json({ ok: true, user: data.user });
-  } catch (err: any) {
-    return NextResponse.json({ error: err?.message || "Login failed" }, { status: 401 });
+  } catch (err: unknown) {
+    return NextResponse.json(
+      { error: err instanceof Error ? err.message : "Login failed" },
+      { status: 401 },
+    );
   }
 }

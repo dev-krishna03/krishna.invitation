@@ -27,7 +27,7 @@ export function CreateWizard({ templates }: { templates: Template[] }) {
   const [selectedPlanDays, setSelectedPlanDays] = useState<number>(30);
   const [title, setTitle] = useState("");
   const [eventType, setEventType] = useState("wedding");
-  const [data, setData] = useState<Record<string, any>>({});
+  const [data, setData] = useState<Record<string, string>>({});
   const [coupon, setCoupon] = useState("");
   const [discount, setDiscount] = useState(0);
   const [error, setError] = useState<string | null>(null);

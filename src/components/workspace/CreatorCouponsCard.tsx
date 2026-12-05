@@ -93,10 +93,10 @@ export function CreatorCouponsCard() {
       const data = await res.json();
       if (data.templates) {
         setTemplates(
-          data.templates.map((t: any) => ({
+          (data.templates as { id: string; name: string; price?: number | null }[]).map((t) => ({
             id: t.id,
             name: t.name,
-            price: t.price,
+            price: t.price ?? null,
           })),
         );
       }
@@ -442,7 +442,7 @@ export function CreatorCouponsCard() {
                   </label>
                   <select
                     value={type}
-                    onChange={(e) => setType(e.target.value as any)}
+                    onChange={(e) => setType(e.target.value as "PERCENTAGE" | "FIXED_AMOUNT")}
                     className="mt-1 w-full rounded-xl border border-stone-200 bg-white px-3 py-2 text-xs font-semibold text-stone-800"
                   >
                     <option value="PERCENTAGE">Percentage (%)</option>
@@ -506,7 +506,7 @@ export function CreatorCouponsCard() {
                   </label>
                   <select
                     value={dayType}
-                    onChange={(e) => setDayType(e.target.value as any)}
+                    onChange={(e) => setDayType(e.target.value as "ALL" | "WEEKENDS")}
                     className="mt-1 w-full rounded-xl border border-stone-200 bg-white px-3 py-2 text-xs font-semibold text-stone-800"
                   >
                     <option value="ALL">All 7 Days</option>

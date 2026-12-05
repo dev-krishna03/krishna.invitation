@@ -62,7 +62,8 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
 
   // Close drawer on route change
   useEffect(() => {
-    setMobileOpen(false);
+    const id = requestAnimationFrame(() => setMobileOpen(false));
+    return () => cancelAnimationFrame(id);
   }, [pathname]);
 
   // Lock admin session

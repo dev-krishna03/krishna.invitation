@@ -16,8 +16,8 @@ export default async function DevCommandCenterPreview() {
     slug: "aarav-priya-royal-wedding",
     event_type: "wedding",
     is_published: true,
-    published_at: new Date().toISOString(),
-    expires_at: new Date(Date.now() + 24 * 24 * 60 * 60 * 1000).toISOString(), // 24 days left
+    published_at: "2026-12-01T10:00:00.000Z",
+    expires_at: "2026-12-29T10:00:00.000Z", // 24 days left
     view_count: 142,
     data: {
       invocation: "॥ श्री गणेशाय नमः ॥",

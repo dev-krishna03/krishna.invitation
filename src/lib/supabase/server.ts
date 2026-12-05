@@ -1,4 +1,5 @@
 import { createServerClient } from "@supabase/ssr";
+import type { SupabaseClient, User } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
 import { prisma } from "@/lib/prisma";
 import { DEMO_USERS } from "@/lib/demo-data";
@@ -21,7 +22,7 @@ function buildSupabaseStyleUser(dbUser: {
   role: string;
   created_at: Date;
   updated_at: Date;
-}) {
+}): User {
   return {
     id: dbUser.id,
     app_metadata: { role: dbUser.role },
@@ -48,15 +49,15 @@ function buildSupabaseStyleUser(dbUser: {
     updated_at: dbUser.updated_at.toISOString(),
     identities: [],
     is_anonymous: false,
-  } as any;
+  };
 }
 
-export async function createClient(): Promise<any> {
+export async function createClient(): Promise<SupabaseClient> {
   const cookieStore = await cookies();
   const rawDemo = cookieStore.get("demo_session")?.value;
   const demoEmail = rawDemo ? decodeURIComponent(rawDemo) : undefined;
 
-  const client: any = hasValidSupabaseServerEnv()
+  const client: SupabaseClient = (hasValidSupabaseServerEnv()
     ? createServerClient(
         process.env.NEXT_PUBLIC_SUPABASE_URL!,
         process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
@@ -87,11 +88,13 @@ export async function createClient(): Promise<any> {
           }),
           exchangeCodeForSession: async () => ({ error: null }),
         },
-      };
+      }) as unknown as SupabaseClient;
 
   if (demoEmail) {
-    const originalGetUser = client.auth.getUser.bind(client.auth);
-    client.auth.getUser = async (jwt?: string) => {
+    const authObj = client.auth as {
+      getUser: (jwt?: string) => Promise<{ data: { user: User | null }; error: null }>;
+    };
+    authObj.getUser = async () => {
       try {
         const isUuid =
           /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
@@ -124,7 +127,6 @@ export async function createClient(): Promise<any> {
           error: null,
         };
       }
-      return originalGetUser(jwt);
     };
   }
 

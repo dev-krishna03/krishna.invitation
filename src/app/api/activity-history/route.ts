@@ -1,3 +1,4 @@
+import { Prisma } from "@prisma/client";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
@@ -65,7 +66,7 @@ export async function POST(req: Request) {
       action: parsed.data.action,
       title: parsed.data.title,
       description: parsed.data.description || null,
-      snapshot: parsed.data.snapshot ? (parsed.data.snapshot as any) : undefined,
+      snapshot: parsed.data.snapshot ? (parsed.data.snapshot as Prisma.InputJsonValue) : undefined,
       version_num: count + 1,
     },
     include: {

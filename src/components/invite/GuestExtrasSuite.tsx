@@ -48,7 +48,7 @@ type Props = {
     family_members: string[];
     meal_preference: string | null;
     plus_count: number;
-    travel_details: any;
+    travel_details: unknown;
   } | null;
   initialWishes?: WishItem[];
   giftUpiId?: string | null;
@@ -185,7 +185,7 @@ export function GuestExtrasSuite({
           ].map((l) => (
             <button
               key={l.id}
-              onClick={() => setLocale(l.id as any)}
+              onClick={() => setLocale(l.id as "en" | "gu" | "hi")}
               className={`rounded-full px-3 py-1 text-xs font-semibold transition-all ${
                 locale === l.id
                   ? "bg-[#6520EE] text-white shadow-xs"

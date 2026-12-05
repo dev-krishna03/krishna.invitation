@@ -86,7 +86,14 @@ export function GatewaysManagementView() {
       const json = await res.json();
       if (json.gateways) {
         setGateways(json.gateways);
-        const forms: Record<string, any> = {};
+        const forms: Record<string, {
+          key_id: string;
+          key_secret: string;
+          webhook_secret: string;
+          environment: "TEST" | "LIVE";
+          is_active: boolean;
+          showSecret: boolean;
+        }> = {};
         for (const g of json.gateways) {
           forms[g.id] = {
             key_id: g.credentials?.key_id || "",
@@ -110,7 +117,12 @@ export function GatewaysManagementView() {
     try {
       const res = await fetch("/api/admin/settings");
       const json = await res.json();
-      const setting = json.settings?.find((s: any) => s.key === "platform_fee_config");
+      const setting = (json.settings as { key: string; value?: {
+        fee_percentage?: number;
+        calculate_on_base_price?: boolean;
+        min_fee_inr?: number;
+        description?: string;
+      } }[] | undefined)?.find((s) => s.key === "platform_fee_config");
       if (setting?.value) {
         setFeeConfig({
           fee_percentage: setting.value.fee_percentage ?? 10,

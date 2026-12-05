@@ -23,7 +23,7 @@ type VersionEntry = {
   title: string;
   description: string | null;
   version_num: number;
-  snapshot: any;
+  snapshot: Record<string, unknown>;
   created_at: string;
   user?: { name: string | null; email: string } | null;
 };
@@ -35,7 +35,7 @@ export function VersionHistoryDrawer({
 }: {
   entityType: "TEMPLATE" | "INVITATION";
   entityId: string;
-  onRestore?: (snapshot: any) => void;
+  onRestore?: (snapshot: Record<string, unknown>) => void;
 }) {
   const [isOpen, setIsOpen] = useState(false);
   const [history, setHistory] = useState<VersionEntry[]>([]);

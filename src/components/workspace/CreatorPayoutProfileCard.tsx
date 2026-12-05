@@ -44,29 +44,59 @@ export function CreatorPayoutProfileCard() {
     payout_preference: "BANK",
   });
 
+  async function loadProfileData() {
+    const res = await fetch("/api/workspace/payout-profile");
+    const data = await res.json();
+    if (data.profile) {
+      setProfile(data.profile);
+      setForm({
+        account_holder_name: data.profile.account_holder_name || "",
+        bank_name: data.profile.bank_name || "",
+        account_number: data.profile.account_number || "",
+        ifsc_code: data.profile.ifsc_code || "",
+        upi_id: data.profile.upi_id || "",
+        pan_number: data.profile.pan_number || "",
+        payout_preference: data.profile.payout_preference || "BANK",
+      });
+    } else {
+      setIsEditing(true); // default open if not created yet
+    }
+  }
+
   useEffect(() => {
-    fetchProfile();
+    let cancelled = false;
+    fetch("/api/workspace/payout-profile")
+      .then((res) => res.json())
+      .then((data) => {
+        if (cancelled) return;
+        if (data.profile) {
+          setProfile(data.profile);
+          setForm({
+            account_holder_name: data.profile.account_holder_name || "",
+            bank_name: data.profile.bank_name || "",
+            account_number: data.profile.account_number || "",
+            ifsc_code: data.profile.ifsc_code || "",
+            upi_id: data.profile.upi_id || "",
+            pan_number: data.profile.pan_number || "",
+            payout_preference: data.profile.payout_preference || "BANK",
+          });
+        } else {
+          setIsEditing(true);
+        }
+      })
+      .catch((e) => console.error(e))
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   async function fetchProfile() {
     setLoading(true);
     try {
-      const res = await fetch("/api/workspace/payout-profile");
-      const data = await res.json();
-      if (data.profile) {
-        setProfile(data.profile);
-        setForm({
-          account_holder_name: data.profile.account_holder_name || "",
-          bank_name: data.profile.bank_name || "",
-          account_number: data.profile.account_number || "",
-          ifsc_code: data.profile.ifsc_code || "",
-          upi_id: data.profile.upi_id || "",
-          pan_number: data.profile.pan_number || "",
-          payout_preference: data.profile.payout_preference || "BANK",
-        });
-      } else {
-        setIsEditing(true); // default open if not created yet
-      }
+      await loadProfileData();
     } catch (e) {
       console.error(e);
     } finally {

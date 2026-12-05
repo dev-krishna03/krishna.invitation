@@ -16,7 +16,13 @@ export async function POST(_: Request, ctx: { params: Promise<{ id: string }> })
   }
 
   // Restore snapshot depending on entity type
-  const snap = version.snapshot as Record<string, any>;
+  const snap = version.snapshot as {
+    title?: string;
+    event_date?: string;
+    name?: string;
+    description?: string;
+    price?: number | null;
+  };
 
   if (version.entity_type === "INVITATION") {
     await prisma.invitation.update({

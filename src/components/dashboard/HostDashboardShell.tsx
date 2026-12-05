@@ -49,7 +49,8 @@ export function HostDashboardShell({
   const [loggingOut, setLoggingOut] = useState(false);
 
   useEffect(() => {
-    setMobileOpen(false);
+    const id = requestAnimationFrame(() => setMobileOpen(false));
+    return () => cancelAnimationFrame(id);
   }, [pathname]);
 
   async function handleSignOut() {

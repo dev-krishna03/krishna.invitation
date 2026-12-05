@@ -66,7 +66,7 @@ export async function testGoogleMapsApiKey(apiKey: string): Promise<{ ok: boolea
     }
 
     throw new Error(`Google Maps API responded with status: ${data.status}`);
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error("Google Maps API test error:", err);
     throw err;
   }

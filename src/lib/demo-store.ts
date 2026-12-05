@@ -28,7 +28,9 @@ import {
   DEMO_WHATSAPP_CONTEXT,
 } from "./demo-data";
 
-type RecordRow = Record<string, any>;
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type DynamicValue = any;
+type RecordRow = Record<string, DynamicValue>;
 
 const globalForDemo = globalThis as unknown as {
   __demoTables?: Record<string, RecordRow[]>;
@@ -93,7 +95,7 @@ function getTables(): Record<string, RecordRow[]> {
   return globalForDemo.__demoTables;
 }
 
-function matchesCondition(rowVal: any, cond: any): boolean {
+function matchesCondition(rowVal: DynamicValue, cond: DynamicValue): boolean {
   if (cond === undefined) return true;
   if (cond === null || typeof cond !== "object" || cond instanceof Date) {
     if (cond instanceof Date && rowVal instanceof Date) {
@@ -269,7 +271,7 @@ function hydrateRow(model: string, row: RecordRow, includeOrSelect: RecordRow | 
   return res;
 }
 
-function applyOrderBy(rows: RecordRow[], orderBy: any): RecordRow[] {
+function applyOrderBy(rows: RecordRow[], orderBy: DynamicValue): RecordRow[] {
   if (!orderBy) return rows;
   const list = Array.isArray(orderBy) ? orderBy : [orderBy];
   return [...rows].sort((a, b) => {
@@ -289,7 +291,7 @@ function applyOrderBy(rows: RecordRow[], orderBy: any): RecordRow[] {
   });
 }
 
-export function runDemoModelOp(model: string, method: string, args: RecordRow = {}): any {
+export function runDemoModelOp(model: string, method: string, args: RecordRow = {}): DynamicValue {
   const tables = getTables();
   const rows = tables[model] || [];
 
@@ -348,7 +350,7 @@ export function runDemoModelOp(model: string, method: string, args: RecordRow = 
       // Handle atomic increment/decrement objects cleanly
       for (const [k, v] of Object.entries(args.data || {})) {
         if (v && typeof v === "object" && "increment" in v) {
-          next[k] = (Number(rows[idx][k]) || 0) + Number((v as any).increment);
+          next[k] = (Number(rows[idx][k]) || 0) + Number((v as { increment: number }).increment);
         }
       }
       rows[idx] = next;

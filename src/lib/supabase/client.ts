@@ -30,7 +30,7 @@ function getDemoCookieUser() {
   };
 }
 
-export function createClient(): any {
+export function createClient(): ReturnType<typeof createBrowserClient> {
   if (!hasValidSupabaseBrowserEnv()) {
     return {
       auth: {

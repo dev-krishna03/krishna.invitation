@@ -46,7 +46,7 @@ export function TestimonialsSection() {
                 <Quote className="h-5 w-5 text-stone-300" />
               </div>
               <p className="mt-4 text-xs italic leading-relaxed text-stone-700">
-                "{t.text}"
+                &ldquo;{t.text}&rdquo;
               </p>
             </div>
 

@@ -49,14 +49,18 @@ export function OperationsView() {
   const [actionLoading, setActionLoading] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
 
+  async function fetchOpsData() {
+    const res = await fetch("/api/admin/operations");
+    const data = await res.json();
+    if (data.contexts) setContexts(data.contexts);
+    if (data.reconciliations) setReconciliations(data.reconciliations);
+    if (data.config) setForceFallback(!!data.config.force_link_fallback);
+  }
+
   async function loadData() {
     setLoading(true);
     try {
-      const res = await fetch("/api/admin/operations");
-      const data = await res.json();
-      if (data.contexts) setContexts(data.contexts);
-      if (data.reconciliations) setReconciliations(data.reconciliations);
-      if (data.config) setForceFallback(!!data.config.force_link_fallback);
+      await fetchOpsData();
     } catch (e) {
       console.error(e);
     } finally {
@@ -65,7 +69,22 @@ export function OperationsView() {
   }
 
   useEffect(() => {
-    loadData();
+    let cancelled = false;
+    fetch("/api/admin/operations")
+      .then((res) => res.json())
+      .then((data) => {
+        if (cancelled) return;
+        if (data.contexts) setContexts(data.contexts);
+        if (data.reconciliations) setReconciliations(data.reconciliations);
+        if (data.config) setForceFallback(!!data.config.force_link_fallback);
+      })
+      .catch((e) => console.error(e))
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   async function switchPrimary(phone_number_id: string) {

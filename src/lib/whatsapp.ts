@@ -129,7 +129,7 @@ export async function testWhatsAppMessage(
 
     const messageId = data.messages?.[0]?.id || `wamid.SUCCESS_${Date.now()}`;
     return { ok: true, messageId };
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error("WhatsApp Cloud API dispatch error:", err);
     throw err;
   }
@@ -160,10 +160,10 @@ export async function sendWhatsAppInvitation({
   try {
     const res = await testWhatsAppMessage(to, bodyText);
     return { ok: true, messageId: res.messageId, fallbackUrl: fallback };
-  } catch (err: any) {
+  } catch (err: unknown) {
     return {
       ok: false,
-      error: err.message || "Failed to deliver via WhatsApp Cloud API",
+      error: err instanceof Error ? err.message : "Failed to deliver via WhatsApp Cloud API",
       fallbackUrl: fallback,
     };
   }
