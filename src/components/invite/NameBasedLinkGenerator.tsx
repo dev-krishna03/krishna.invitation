@@ -4,6 +4,21 @@ import { useState, useMemo } from "react";
 import { UserCheck, Copy, Check, Send, Plus, ExternalLink, Sparkles } from "lucide-react";
 import { slugifyGuestName } from "@/lib/guest-slug";
 
+export interface SavedGuestRecord {
+  id: string;
+  name: string;
+  slug: string;
+  phone: string | null;
+  email: string | null;
+  group_name: string | null;
+  plus_allowed: number;
+  rsvp_status: "PENDING" | "ACCEPTED" | "DECLINED" | "MAYBE";
+  rsvp_at: string | null;
+  rsvp_message: string | null;
+  dietary_notes: string | null;
+  viewed_at: string | null;
+}
+
 export function NameBasedLinkGenerator({
   invitationId,
   invitationSlug,
@@ -15,7 +30,7 @@ export function NameBasedLinkGenerator({
   invitationSlug: string;
   invitationTitle: string;
   baseUrl?: string;
-  onGuestSaved?: (guest: any) => void;
+  onGuestSaved?: (guest: SavedGuestRecord) => void;
 }) {
   const [recipientName, setRecipientName] = useState("Sharma Family");
   const [recipientPhone, setRecipientPhone] = useState("");
@@ -60,7 +75,21 @@ export function NameBasedLinkGenerator({
       });
       const data = await res.json();
       if (res.ok && data.guests?.[0]) {
-        const g = data.guests[0];
+        const raw = data.guests[0];
+        const g: SavedGuestRecord = {
+          id: String(raw.id),
+          name: String(raw.name),
+          slug: String(raw.slug),
+          phone: raw.phone ?? null,
+          email: raw.email ?? null,
+          group_name: raw.group_name ?? null,
+          plus_allowed: Number(raw.plus_allowed ?? 1),
+          rsvp_status: raw.rsvp_status ?? "PENDING",
+          rsvp_at: raw.rsvp_at ?? null,
+          rsvp_message: raw.rsvp_message ?? null,
+          dietary_notes: raw.dietary_notes ?? null,
+          viewed_at: raw.viewed_at ?? null,
+        };
         const finalUrl = `${origin}/invite/${invitationSlug}/${g.slug}`;
         navigator.clipboard.writeText(finalUrl);
         setSavedNotice(`Saved "${g.name}" with personal link /${g.slug} & copied!`);

@@ -137,7 +137,7 @@ export function TemplateFeeControlCard({
           </label>
           <select
             value={feeMode}
-            onChange={(e) => setFeeMode(e.target.value as any)}
+            onChange={(e) => setFeeMode(e.target.value as "after_free_quota" | "always_charge" | "free")}
             className="w-full rounded-xl border border-stone-200 bg-white px-3 py-2 text-xs font-bold text-stone-900 cursor-pointer"
           >
             <option value="after_free_quota">Free first {freeLimit}, then pay fee</option>
