@@ -9,10 +9,13 @@ import { FeaturesSection } from "@/components/landing/FeaturesSection";
 import { TestimonialsSection } from "@/components/landing/TestimonialsSection";
 import { CtaBanner } from "@/components/landing/CtaBanner";
 import { PublicPageShell } from "@/components/public/PublicPageShell";
+import { getPublicSiteConfig } from "@/lib/public-site";
 import { Sparkles, ArrowRight, Heart } from "lucide-react";
 
+export const dynamic = "force-dynamic";
+
 export default async function Home() {
-  const [featured, eventTypes] = await Promise.all([
+  const [featured, eventTypes, siteConfig] = await Promise.all([
     prisma.template.findMany({
       where: { is_active: true, is_featured: true },
       take: 6,
@@ -29,6 +32,7 @@ export default async function Home() {
         },
       },
     }),
+    getPublicSiteConfig(),
   ]);
 
   const occasions = eventTypes.map((e) => ({
@@ -58,7 +62,7 @@ export default async function Home() {
           <Reveal delay={0}>
             <div className="inline-flex items-center gap-2 rounded-full border border-[#E5D9FC] bg-[#F5F1FE] px-4 py-1.5 text-xs font-semibold text-[#6520EE] shadow-sm">
               <Sparkles className="h-3.5 w-3.5 text-[#6520EE]" />
-              <span>Make your first impression unforgettable</span>
+              <span>{siteConfig.heroBadge}</span>
               <span className="text-[#BDA0F8]">•</span>
               <span className="text-[#12042F] font-bold">Digital Website Invites 💜</span>
             </div>
@@ -67,16 +71,15 @@ export default async function Home() {
           {/* Main Headline */}
           <Reveal delay={0.1}>
             <h1 className="mx-auto mt-6 max-w-3xl text-4xl font-extrabold tracking-tight text-[#12042F] sm:text-6xl sm:leading-[1.12]">
-              Beautiful digital website invites for every{" "}
-              <span className="text-[#6520EE]">celebration.</span>
+              {siteConfig.heroHeadline}{" "}
+              <span className="text-[#6520EE]">{siteConfig.heroHighlight}</span>
             </h1>
           </Reveal>
 
           {/* Subheading */}
           <Reveal delay={0.2}>
             <p className="mx-auto mt-5 max-w-2xl text-base sm:text-lg text-stone-600 leading-relaxed">
-              Create an elegant interactive invitation website with your love story, multi-event schedules, 
-              background music, 1-tap Google Maps, and personalised links sent directly on WhatsApp.
+              {siteConfig.heroSubheadline}
             </p>
           </Reveal>
 

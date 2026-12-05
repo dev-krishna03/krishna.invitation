@@ -32,6 +32,34 @@ export async function PUT(req: Request) {
     await prisma.creatorPlan
       .updateMany({ where: { tier: "FREE" }, data: { extra_template_price: body.value } })
       .catch(() => {});
+  } else if (
+    body.key === "public_site_config" &&
+    body.value &&
+    typeof body.value === "object" &&
+    !Array.isArray(body.value)
+  ) {
+    const cfg = body.value as Record<string, unknown>;
+    const syncPairs: Array<[string, unknown]> = [];
+    if (typeof cfg.brandName === "string" && typeof cfg.brandDotPart === "string") {
+      syncPairs.push(["site_name", `${cfg.brandName}${cfg.brandDotPart}`]);
+    }
+    if (typeof cfg.supportEmail === "string") {
+      syncPairs.push(["support_email", cfg.supportEmail]);
+    }
+    if (typeof cfg.aboutStory === "string") {
+      syncPairs.push(["about_content", cfg.aboutStory]);
+    }
+    await Promise.all(
+      syncPairs.map(([key, value]) =>
+        prisma.siteSetting
+          .upsert({
+            where: { key },
+            update: { value: value as Prisma.InputJsonValue, updated_by_id: g.id },
+            create: { key, value: value as Prisma.InputJsonValue, updated_by_id: g.id },
+          })
+          .catch(() => {}),
+      ),
+    );
   }
 
   await logAudit({ actorId: g.id, action: "setting.update", entityType: "SiteSetting", entityId: setting.id, oldValue: before, newValue: setting });

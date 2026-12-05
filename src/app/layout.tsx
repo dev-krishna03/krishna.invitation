@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Poppins, Playfair_Display } from "next/font/google";
+import { getPublicSiteConfig } from "@/lib/public-site";
 import "./globals.css";
 
 const poppins = Poppins({
@@ -15,11 +16,13 @@ const serifFont = Playfair_Display({
   display: "swap",
 });
 
-export const metadata: Metadata = {
-  title: "Invitation • Luxury Digital Invitations for Every Celebration",
-  description:
-    "Design and share bespoke digital invitations for Weddings, Gruh Vastu, Engagements, Baby Showers, Birthdays, and cultural festivities with instant WhatsApp RSVPs.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const cfg = await getPublicSiteConfig();
+  return {
+    title: cfg.defaultMetaTitle,
+    description: cfg.defaultMetaDescription,
+  };
+}
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

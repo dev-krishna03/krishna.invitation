@@ -16,9 +16,17 @@ const NAV_LINKS = [
   { href: "/contact", label: "Contact" },
 ];
 
-export function Navbar() {
+export function Navbar({
+  brandName = "krishna",
+  brandDotPart = ".invites",
+}: {
+  brandName?: string;
+  brandDotPart?: string;
+} = {}) {
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const dotPrefix = brandDotPart.startsWith(".") ? brandDotPart.slice(1) : brandDotPart;
+  const hasDot = brandDotPart.startsWith(".");
 
   // Close mobile menu on route change
   useEffect(() => {
@@ -36,7 +44,9 @@ export function Navbar() {
           </div>
           <div className="flex items-baseline gap-1">
             <span className="font-sans text-lg font-bold tracking-tight text-[#12042F]">
-              krishna<span className="text-[#6520EE]">.</span>invites
+              {brandName}
+              {hasDot ? <span className="text-[#6520EE]">.</span> : null}
+              {dotPrefix}
             </span>
           </div>
         </Link>

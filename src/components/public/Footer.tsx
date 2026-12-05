@@ -1,7 +1,23 @@
 import Link from "next/link";
-import { Sparkles, Heart, Shield, Award, CheckCircle2, Phone, Mail } from "lucide-react";
+import { Sparkles, Heart, Shield, Award, CheckCircle2, Mail, Phone } from "lucide-react";
+import {
+  DEFAULT_PUBLIC_SITE_CONFIG,
+  type PublicPolicyLink,
+  type PublicSiteConfig,
+} from "@/lib/public-site";
 
-export function Footer() {
+export function Footer({
+  config = DEFAULT_PUBLIC_SITE_CONFIG,
+  policies = [],
+}: {
+  config?: PublicSiteConfig;
+  policies?: PublicPolicyLink[];
+}) {
+  const dotPrefix = config.brandDotPart.startsWith(".")
+    ? config.brandDotPart.slice(1)
+    : config.brandDotPart;
+  const hasDot = config.brandDotPart.startsWith(".");
+
   return (
     <footer className="border-t border-[#24075F] bg-[#12042F] text-stone-300">
       {/* Trust bar */}
@@ -14,7 +30,7 @@ export function Footer() {
               </span>
               <div>
                 <p className="text-xs font-semibold text-white">Digital Web Invites</p>
-                <p className="text-[11px] text-stone-400">Interactive music & stories</p>
+                <p className="text-[11px] text-stone-400">Interactive music &amp; stories</p>
               </div>
             </div>
             <div className="flex items-center gap-3">
@@ -58,18 +74,25 @@ export function Footer() {
                 <Sparkles className="h-4 w-4" />
               </div>
               <span className="text-lg font-bold tracking-tight text-white">
-                krishna<span className="text-[#6520EE]">.</span>invites
+                {config.brandName}
+                {hasDot ? <span className="text-[#6520EE]">.</span> : null}
+                {dotPrefix}
               </span>
             </Link>
             <p className="mt-4 text-xs leading-relaxed text-[#948B9E] max-w-sm">
-              Create a beautiful digital web invitation for your wedding and celebrations in minutes.
-              Send personalized WhatsApp links with music, Google Maps directions, and 1-tap RSVPs.
+              {config.tagline}
             </p>
-            <div className="mt-6 flex items-center gap-4 text-xs text-[#948B9E]">
+            <div className="mt-6 flex flex-wrap items-center gap-4 text-xs text-[#948B9E]">
               <div className="flex items-center gap-1.5">
                 <Mail className="h-3.5 w-3.5 text-[#E5D9FC]" />
-                <span>support@krishnainvites.com</span>
+                <span>{config.supportEmail}</span>
               </div>
+              {config.whatsappNumber ? (
+                <div className="flex items-center gap-1.5">
+                  <Phone className="h-3.5 w-3.5 text-[#E5D9FC]" />
+                  <span>{config.whatsappNumber}</span>
+                </div>
+              ) : null}
             </div>
           </div>
 
@@ -81,17 +104,17 @@ export function Footer() {
             <ul className="mt-4 space-y-2 text-xs text-stone-400">
               <li>
                 <Link href="/gallery" className="hover:text-stone-100 transition-colors">
-                  Weddings & Sangeet
+                  Weddings &amp; Sangeet
                 </Link>
               </li>
               <li>
                 <Link href="/gallery" className="hover:text-stone-100 transition-colors">
-                  Ring Ceremony & Roka
+                  Ring Ceremony &amp; Roka
                 </Link>
               </li>
               <li>
                 <Link href="/gallery" className="hover:text-stone-100 transition-colors">
-                  Gruh Vastu & Housewarming
+                  Gruh Vastu &amp; Housewarming
                 </Link>
               </li>
               <li>
@@ -101,18 +124,18 @@ export function Footer() {
               </li>
               <li>
                 <Link href="/gallery" className="hover:text-stone-100 transition-colors">
-                  1st Birthday & Milestones
+                  1st Birthday &amp; Milestones
                 </Link>
               </li>
               <li>
                 <Link href="/gallery" className="hover:text-stone-100 transition-colors">
-                  Pooja & Cultural Festivals
+                  Pooja &amp; Cultural Festivals
                 </Link>
               </li>
             </ul>
           </div>
 
-          {/* Product & Studio */}
+          {/* Studio & Company */}
           <div>
             <h4 className="text-xs font-semibold uppercase tracking-wider text-amber-400">
               Studio
@@ -140,16 +163,21 @@ export function Footer() {
               </li>
               <li>
                 <Link href="/contact" className="hover:text-stone-100 transition-colors">
-                  Help & Contact
+                  Help &amp; Contact
+                </Link>
+              </li>
+              <li>
+                <Link href="/policies" className="hover:text-stone-100 transition-colors">
+                  Legal &amp; Policies
                 </Link>
               </li>
             </ul>
           </div>
 
-          {/* Account & Enterprise */}
+          {/* Account & Policies */}
           <div>
             <h4 className="text-xs font-semibold uppercase tracking-wider text-amber-400">
-              Account
+              Account &amp; Legal
             </h4>
             <ul className="mt-4 space-y-2 text-xs text-stone-400">
               <li>
@@ -181,13 +209,53 @@ export function Footer() {
           </div>
         </div>
 
+        {/* Dynamic Published Policies Bar */}
+        {policies.length > 0 ? (
+          <div className="mt-10 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-[#24075F]/70 pt-6 text-xs text-stone-400">
+            <span className="font-semibold uppercase tracking-wider text-[11px] text-stone-500">
+              Policies:
+            </span>
+            {policies.map((p) => (
+              <Link
+                key={p.slug}
+                href={`/policies/${p.slug}`}
+                className="hover:text-stone-100 transition-colors"
+              >
+                {p.title}
+              </Link>
+            ))}
+          </div>
+        ) : null}
+
         {/* Bottom bar */}
-        <div className="mt-12 border-t border-[#24075F] pt-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-stone-400">
-          <p>© {new Date().getFullYear()} krishna.invites. Digital website invites.</p>
-          <div className="flex items-center gap-1.5 text-stone-400">
-            <span>Crafted with</span>
-            <Heart className="h-3.5 w-3.5 fill-[#BDA0F8] text-[#BDA0F8] inline" />
-            <span>for heartfelt celebrations</span>
+        <div className="mt-6 border-t border-[#24075F] pt-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-stone-400">
+          <p>© {new Date().getFullYear()} {config.copyrightText}</p>
+          <div className="flex items-center gap-4 text-stone-400">
+            {config.instagramUrl ? (
+              <a
+                href={config.instagramUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="hover:text-white transition-colors"
+              >
+                Instagram
+              </a>
+            ) : null}
+            {config.youtubeUrl ? (
+              <a
+                href={config.youtubeUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="hover:text-white transition-colors"
+              >
+                YouTube
+              </a>
+            ) : null}
+            <div className="flex items-center gap-1.5">
+              <span>Crafted with</span>
+              <Heart className="h-3.5 w-3.5 fill-[#BDA0F8] text-[#BDA0F8] inline" />
+              <span>for heartfelt celebrations</span>
+            </div>
           </div>
         </div>
       </div>
