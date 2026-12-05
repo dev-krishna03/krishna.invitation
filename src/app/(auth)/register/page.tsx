@@ -4,8 +4,9 @@ import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AuthShell } from "@/components/auth/AuthShell";
-import { User, Mail, Lock, ArrowRight, Eye, EyeOff, Tag, Building2 } from "lucide-react";
+import { User, Mail, Lock, ArrowRight, Eye, EyeOff, Tag, Building2, CheckCircle2 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
+import { createClient, hasValidSupabaseBrowserEnv } from "@/lib/supabase/client";
 
 function RegisterForm() {
   const router = useRouter();
@@ -20,6 +21,7 @@ function RegisterForm() {
   const [confirm, setConfirm] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [verificationSent, setVerificationSent] = useState(false);
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
@@ -73,9 +75,16 @@ function RegisterForm() {
         }),
       });
       setLoading(false);
+      const data = (await res.json().catch(() => ({}))) as {
+        error?: string;
+        requiresEmailVerification?: boolean;
+      };
       if (!res.ok) {
-        const data = (await res.json().catch(() => ({}))) as { error?: string };
         setError(data.error ?? "Registration failed");
+        return;
+      }
+      if (data.requiresEmailVerification) {
+        setVerificationSent(true);
         return;
       }
       router.push("/dashboard");
@@ -91,6 +100,25 @@ function RegisterForm() {
       title="Create Your Host Account"
       subtitle="Craft royal, interactive wedding & celebration invitations with music and instant WhatsApp RSVP."
     >
+      {verificationSent ? (
+        <div className="py-6 text-center space-y-3">
+          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-emerald-100 text-emerald-600">
+            <CheckCircle2 className="h-8 w-8" />
+          </div>
+          <h3 className="font-serif text-lg font-bold text-stone-900">Confirm Your Email</h3>
+          <p className="text-xs text-stone-600 leading-relaxed">
+            Your account has been created in Supabase Auth. Please click the verification link sent to{" "}
+            <strong className="text-stone-900">{email}</strong> before signing in.
+          </p>
+          <Link
+            href="/login"
+            className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-rose-700 px-5 py-2 text-xs font-bold text-white hover:bg-rose-800"
+          >
+            <span>Go to Sign In</span>
+            <ArrowRight className="h-3.5 w-3.5" />
+          </Link>
+        </div>
+      ) : (
       <form onSubmit={onSubmit} className="space-y-3.5">
         {/* Name */}
         <div>
@@ -222,6 +250,25 @@ function RegisterForm() {
           {!loading && <ArrowRight className="h-3.5 w-3.5" />}
         </motion.button>
       </form>
+      )}
+
+      {hasValidSupabaseBrowserEnv() && !verificationSent ? (
+        <button
+          type="button"
+          onClick={async () => {
+            setError(null);
+            const supabase = createClient();
+            const { error: oauthErr } = await supabase.auth.signInWithOAuth({
+              provider: "google",
+              options: { redirectTo: `${location.origin}/api/auth/callback?next=/dashboard` },
+            });
+            if (oauthErr) setError(oauthErr.message);
+          }}
+          className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl border border-stone-200 bg-white py-2.5 text-xs font-semibold text-stone-700 hover:bg-stone-50 cursor-pointer"
+        >
+          <span>Continue with Google</span>
+        </button>
+      ) : null}
 
       {/* Switch to Login */}
       <div className="mt-6 pt-5 border-t border-stone-100 text-center text-xs text-stone-500">

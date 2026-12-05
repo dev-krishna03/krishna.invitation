@@ -34,8 +34,8 @@ export async function POST(req: Request) {
     (normalizedEmail === "admin@krishnaweddings.com" || normalizedEmail === "admin@invites.local") &&
     (password === "admin2026" || password === "admin1234" || password === "password" || password === "123456");
 
-  // Authenticate against real Supabase Auth when configured (unless running demo mode)
-  if (hasValidSupabaseConfig() && !isFrontendDemoMode() && !isDemoHost && !isDemoAgency && !isDemoAdmin) {
+  // Authenticate against real Supabase Auth when configured (unless explicitly running demo mode)
+  if (hasValidSupabaseConfig() && !isFrontendDemoMode()) {
     try {
       const supabase = await createClient();
       const { data, error } = await supabase.auth.signInWithPassword({
@@ -46,8 +46,9 @@ export async function POST(req: Request) {
         return NextResponse.json({ error: error?.message || "Invalid email or password" }, { status: 401 });
       }
       const synced = await syncSupabaseUserToPrisma(data.user);
-      return NextResponse.json({
+      const response = NextResponse.json({
         ok: true,
+        authProvider: "supabase",
         user: {
           id: synced.id,
           email: synced.email,
@@ -55,6 +56,17 @@ export async function POST(req: Request) {
           role: synced.role,
         },
       });
+      response.cookies.delete("demo_session");
+      if (synced.role === "SUPER_ADMIN") {
+        response.cookies.set(ADMIN_COOKIE, mintAdminToken(), {
+          path: "/",
+          maxAge: 8 * 60 * 60,
+          sameSite: "lax",
+          httpOnly: true,
+          secure: process.env.NODE_ENV === "production",
+        });
+      }
+      return response;
     } catch (err: unknown) {
       return NextResponse.json(
         { error: err instanceof Error ? err.message : "Login failed" },

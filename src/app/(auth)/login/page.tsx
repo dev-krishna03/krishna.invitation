@@ -3,7 +3,7 @@
 import { Suspense, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { createClient } from "@/lib/supabase/client";
+import { createClient, hasValidSupabaseBrowserEnv } from "@/lib/supabase/client";
 import { AuthShell } from "@/components/auth/AuthShell";
 import { Mail, Lock, Eye, EyeOff, ArrowRight, Sparkles, Send, ShieldCheck, UserCheck } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
@@ -13,6 +13,7 @@ function LoginForm() {
   const searchParams = useSearchParams();
   const next = searchParams.get("next") ?? "/dashboard";
 
+  const isDemoAccessEnabled = !hasValidSupabaseBrowserEnv() || process.env.NEXT_PUBLIC_DEMO_MODE === "true";
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -80,10 +81,11 @@ function LoginForm() {
     setError(null);
     try {
       const supabase = createClient();
-      await supabase.auth.signInWithOAuth({
+      const { error: oauthErr } = await supabase.auth.signInWithOAuth({
         provider: "google",
         options: { redirectTo: `${location.origin}/api/auth/callback?next=${next}` },
       });
+      if (oauthErr) setError(oauthErr.message);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Google authentication failed");
     }
@@ -120,7 +122,7 @@ function LoginForm() {
       title="Welcome Back"
       subtitle="Sign in to your host & creator portal to manage your celebration invitations and real-time RSVPs."
     >
-      {/* 1-Click Demo Credentials Quick-Fill Banner - Balcony Style */}
+      {isDemoAccessEnabled ? (
       <div className="mb-5 rounded-2xl border border-[#E5D9FC] bg-[#F5F1FE]/70 p-3.5 shadow-xs">
         <div className="flex items-center gap-2 mb-2">
           <Sparkles className="h-4 w-4 text-[#6520EE]" />
@@ -194,6 +196,12 @@ function LoginForm() {
           </Link>
         </div>
       </div>
+      ) : (
+        <div className="mb-4 flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-[11px] font-semibold text-emerald-800">
+          <ShieldCheck className="h-4 w-4 text-emerald-700 shrink-0" />
+          <span>Secured by Supabase Authentication</span>
+        </div>
+      )}
 
       <form onSubmit={onSubmit} className="space-y-4">
         {/* Email Field */}

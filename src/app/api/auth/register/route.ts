@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient as createServerClient } from "@/lib/supabase/server";
-import { createClient as createAdminClient } from "@supabase/supabase-js";
+import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 import { prisma } from "@/lib/prisma";
 import { sendEmail } from "@/lib/email";
 import { generateReferralCode } from "@/lib/referral";
@@ -52,13 +52,18 @@ export async function POST(req: Request) {
 
   const useRealSupabase = hasValidSupabaseConfig() && !isFrontendDemoMode();
   let authUserId: string | undefined;
+  let requiresEmailVerification = false;
 
   if (useRealSupabase) {
     const supabase = await createServerClient();
+    const origin = new URL(req.url).origin;
     const { data, error } = await supabase.auth.signUp({
       email: normalizedEmail,
       password,
-      options: { data: { name } },
+      options: {
+        data: { name },
+        emailRedirectTo: `${origin}/api/auth/callback?next=/dashboard`,
+      },
     });
 
     if (error || !data.user) {
@@ -68,6 +73,7 @@ export async function POST(req: Request) {
       );
     }
     authUserId = data.user.id;
+    requiresEmailVerification = !data.session;
   } else {
     const existing = await prisma.user.findUnique({ where: { email: normalizedEmail } });
     if (existing) {
@@ -77,8 +83,14 @@ export async function POST(req: Request) {
 
   let createdUserId: string;
   try {
-    const createdUser = await prisma.user.create({
-      data: {
+    const createdUser = await prisma.user.upsert({
+      where: { email: normalizedEmail },
+      update: {
+        ...(authUserId ? { id: authUserId } : {}),
+        name,
+        ...(referredBy ? { referred_by_id: referredBy.id } : {}),
+      },
+      create: {
         ...(authUserId ? { id: authUserId } : {}),
         email: normalizedEmail,
         name,
@@ -89,12 +101,8 @@ export async function POST(req: Request) {
     createdUserId = createdUser.id;
   } catch (e) {
     if (useRealSupabase && authUserId) {
-      const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-      if (serviceKey) {
-        const admin = createAdminClient(
-          process.env.NEXT_PUBLIC_SUPABASE_URL!,
-          serviceKey,
-        );
+      const admin = getSupabaseAdminClient();
+      if (admin) {
         await admin.auth.admin.deleteUser(authUserId).catch(() => {});
       }
     }
@@ -142,11 +150,14 @@ export async function POST(req: Request) {
 
   const response = NextResponse.json({
     ok: true,
+    requiresEmailVerification,
     user: { id: createdUserId, email: normalizedEmail, name },
     organization: createdOrg,
   });
 
-  if (!useRealSupabase) {
+  if (useRealSupabase) {
+    response.cookies.delete("demo_session");
+  } else {
     response.cookies.set("demo_session", normalizedEmail, {
       path: "/",
       maxAge: 60 * 60 * 24 * 7,

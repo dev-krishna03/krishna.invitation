@@ -42,7 +42,10 @@ export async function updateSession(request: NextRequest) {
     user_metadata?: Record<string, unknown>;
   } | null = null;
 
-  if (demoSession) {
+  const allowDemoCookie =
+    !hasValidSupabaseEnv() || process.env.NEXT_PUBLIC_DEMO_MODE === "true";
+
+  if (demoSession && allowDemoCookie) {
     const role = demoSession.includes("admin")
       ? "SUPER_ADMIN"
       : demoSession.includes("agency")
@@ -101,7 +104,7 @@ export async function updateSession(request: NextRequest) {
     return NextResponse.redirect(url);
   }
 
-  if (user && isAdmin && !hasAdminCode) {
+  if (user && isAdmin && !hasAdminCode && allowDemoCookie) {
     const role = (user.app_metadata?.role ?? user.user_metadata?.role) as
       | string
       | undefined;

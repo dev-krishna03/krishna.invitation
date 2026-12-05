@@ -90,7 +90,7 @@ export async function createClient(): Promise<SupabaseClient> {
         },
       }) as unknown as SupabaseClient;
 
-  if (demoEmail) {
+  if (demoEmail && (!hasValidSupabaseServerEnv() || process.env.NEXT_PUBLIC_DEMO_MODE === "true")) {
     const authObj = client.auth as {
       getUser: (jwt?: string) => Promise<{ data: { user: User | null }; error: null }>;
     };
