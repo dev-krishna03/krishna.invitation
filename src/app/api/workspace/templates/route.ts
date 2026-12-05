@@ -6,6 +6,7 @@ import { slugify, uniqueSuffix } from "@/lib/slug";
 import { TemplateCategory, TemplateSource, Prisma } from "@prisma/client";
 import { ensureCreatorSubscription } from "@/lib/workspace";
 import { computeRequiredTemplateFee, getTemplateFeeConfig } from "@/lib/template-fees";
+import { makeInvoiceNumber } from "@/lib/invoice";
 
 const Body = z.object({
   source: z.enum(["blank", "fromInvitation", "importCommunity"]),
@@ -66,19 +67,22 @@ export async function POST(req: Request) {
   }
 
   if (feeCheck.requiredAmountInr > 0 && parsed.data.paymentConfirmed) {
+    const paymentRef = parsed.data.paymentReference || `pay_tpl_${Date.now()}`;
+    const issuedAt = new Date();
     await prisma.payment
       .create({
         data: {
           user_id: user.id,
           gateway: "RAZORPAY",
           gateway_order_id: `order_tpl_${Date.now()}`,
-          gateway_payment_id: parsed.data.paymentReference || `pay_tpl_${Date.now()}`,
+          gateway_payment_id: paymentRef,
           amount: feeCheck.requiredAmountInr,
           currency: "INR",
           status: "SUCCESS",
           metadata: {
             kind: parsed.data.source === "importCommunity" ? "TEMPLATE_EXPLORE_FEE" : "TEMPLATE_CREATE_FEE",
             template_name: parsed.data.name,
+            invoice_number: makeInvoiceNumber(paymentRef, issuedAt),
           },
         },
       })

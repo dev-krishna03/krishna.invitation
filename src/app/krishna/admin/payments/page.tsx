@@ -1,36 +1,32 @@
 import { prisma } from "@/lib/prisma";
+import {
+  buildInvoiceFromPayment,
+  getSellerInvoiceProfile,
+  type HydratedPaymentInput,
+} from "@/lib/invoice";
+import { AdminPaymentsManager } from "@/components/admin/AdminPaymentsManager";
+
+export const dynamic = "force-dynamic";
 
 export default async function AdminPaymentsPage() {
-  const payments = await prisma.payment.findMany({
-    include: { user: { select: { email: true } } },
-    orderBy: { created_at: "desc" },
-    take: 200,
-  });
-  return (
-    <main className="p-8">
-      <h1 className="text-2xl font-semibold">Payments</h1>
-      <table className="mt-6 w-full text-sm">
-        <thead>
-          <tr className="border-b text-left text-xs uppercase text-gray-500">
-            <th className="py-2">Date</th>
-            <th>User</th>
-            <th>Gateway</th>
-            <th>Amount</th>
-            <th>Status</th>
-          </tr>
-        </thead>
-        <tbody>
-          {payments.map((p) => (
-            <tr key={p.id} className="border-b">
-              <td className="py-2">{p.created_at.toISOString().slice(0, 10)}</td>
-              <td>{p.user.email}</td>
-              <td>{p.gateway}</td>
-              <td>₹{p.amount.toLocaleString()}</td>
-              <td>{p.status}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </main>
+  const [payments, seller] = await Promise.all([
+    prisma.payment.findMany({
+      include: {
+        user: { select: { id: true, email: true, name: true } },
+        org: { select: { id: true, name: true, slug: true } },
+        invitation: { select: { id: true, title: true, slug: true } },
+        plan: { select: { id: true, name: true, billing_period: true } },
+        coupon: { select: { code: true } },
+      },
+      orderBy: { created_at: "desc" },
+      take: 250,
+    }),
+    getSellerInvoiceProfile(),
+  ]);
+
+  const invoices = await Promise.all(
+    payments.map((p) => buildInvoiceFromPayment(p as unknown as HydratedPaymentInput, seller)),
   );
+
+  return <AdminPaymentsManager initialInvoices={invoices} initialSeller={seller} />;
 }

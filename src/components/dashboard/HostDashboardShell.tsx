@@ -20,6 +20,7 @@ import {
   Compass,
   Library,
   Palette,
+  Receipt,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 
@@ -31,6 +32,7 @@ const NAV_ITEMS = [
   { href: "/dashboard/custom-requests", label: "Request a Design", icon: Palette },
   { href: "/dashboard/templates", label: "My Templates", icon: Library },
   { href: "/dashboard/plan", label: "Plans & Pricing", icon: BarChart3 },
+  { href: "/dashboard/billing", label: "Billing & Invoices", icon: Receipt },
   { href: "/community", label: "Explore Community", icon: Compass },
   { href: "/dashboard/analytics", label: "Guest Analytics", icon: BarChart3 },
   { href: "/dashboard/settings", label: "Account Settings", icon: Settings },

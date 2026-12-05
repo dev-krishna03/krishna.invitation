@@ -20,6 +20,7 @@ import {
   FolderKanban,
   ShoppingBag,
   Layers,
+  Receipt,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 
@@ -29,6 +30,7 @@ const NAV_ITEMS = [
   { href: "/company/invitations", label: "Client Bookings", icon: FolderKanban },
   { href: "/company/team", label: "Team Members", icon: Users },
   { href: "/company/subscription", label: "Subscription Plan", icon: CreditCard },
+  { href: "/dashboard/billing", label: "Billing & Invoices", icon: Receipt },
   { href: "/company/settings", label: "Agency Settings", icon: Settings },
 ];
 

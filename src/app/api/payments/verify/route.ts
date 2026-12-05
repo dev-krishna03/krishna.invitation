@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { getProvider } from "@/lib/payments";
 import { requireUser } from "@/lib/auth-guard";
 import { logAudit } from "@/lib/audit";
+import { makeInvoiceNumber } from "@/lib/invoice";
 
 const Body = z.object({
   paymentId: z.string().uuid(),
@@ -29,11 +30,21 @@ export async function POST(req: Request) {
     signature: parsed.data.signature,
   });
 
+  const existingMeta =
+    payment.metadata && typeof payment.metadata === "object"
+      ? (payment.metadata as Record<string, unknown>)
+      : {};
+  const invoiceNumber = makeInvoiceNumber(payment.id, payment.created_at, existingMeta.invoice_number);
+
   const updated = await prisma.payment.update({
     where: { id: payment.id },
     data: {
       gateway_payment_id: parsed.data.gatewayPaymentId,
       status: result.ok ? "SUCCESS" : "FAILED",
+      metadata: {
+        ...existingMeta,
+        invoice_number: invoiceNumber,
+      },
     },
   });
 
@@ -46,5 +57,5 @@ export async function POST(req: Request) {
 
   await logAudit({ actorId: user.id, action: "payment.verify", entityType: "Payment", entityId: payment.id, newValue: { status: updated.status } });
 
-  return NextResponse.json({ ok: result.ok, status: updated.status });
+  return NextResponse.json({ ok: result.ok, status: updated.status, invoiceNumber });
 }

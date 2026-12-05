@@ -257,6 +257,21 @@ function hydrateRow(model: string, row: RecordRow, includeOrSelect: RecordRow | 
         ? tables.invitation.find((i) => i.id === row.invitation_id) || null
         : null;
     }
+    if (inc.plan) {
+      res.plan = row.subscription_plan_id
+        ? tables.subscriptionPlan.find((p) => p.id === row.subscription_plan_id) || null
+        : null;
+    }
+    if (inc.org) {
+      res.org = row.org_id
+        ? tables.organization.find((o) => o.id === row.org_id) || null
+        : null;
+    }
+    if (inc.coupon) {
+      res.coupon = row.coupon_id
+        ? tables.coupon.find((c) => c.id === row.coupon_id) || null
+        : null;
+    }
   } else if (model === "activityHistory" || model === "conciergeServiceOrder" || model === "creatorPayoutRequest" || model === "affiliatePartner") {
     if (inc.user) {
       res.user = row.user_id ? tables.user.find((u) => u.id === row.user_id) || null : null;
