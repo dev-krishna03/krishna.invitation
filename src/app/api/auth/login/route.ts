@@ -3,6 +3,8 @@ import { createClient } from "@/lib/supabase/server";
 import { prisma } from "@/lib/prisma";
 import { mintAdminToken, ADMIN_COOKIE } from "@/lib/admin-access";
 import { DEMO_USERS } from "@/lib/demo-data";
+import { hasValidSupabaseConfig, syncSupabaseUserToPrisma } from "@/lib/supabase/sync-user";
+import { isFrontendDemoMode } from "@/lib/demo-store";
 import { z } from "zod";
 
 const Body = z.object({
@@ -31,6 +33,35 @@ export async function POST(req: Request) {
   const isDemoAdmin =
     (normalizedEmail === "admin@krishnaweddings.com" || normalizedEmail === "admin@invites.local") &&
     (password === "admin2026" || password === "admin1234" || password === "password" || password === "123456");
+
+  // Authenticate against real Supabase Auth when configured (unless running demo mode)
+  if (hasValidSupabaseConfig() && !isFrontendDemoMode() && !isDemoHost && !isDemoAgency && !isDemoAdmin) {
+    try {
+      const supabase = await createClient();
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email: normalizedEmail,
+        password,
+      });
+      if (error || !data.user) {
+        return NextResponse.json({ error: error?.message || "Invalid email or password" }, { status: 401 });
+      }
+      const synced = await syncSupabaseUserToPrisma(data.user);
+      return NextResponse.json({
+        ok: true,
+        user: {
+          id: synced.id,
+          email: synced.email,
+          name: synced.name,
+          role: synced.role,
+        },
+      });
+    } catch (err: unknown) {
+      return NextResponse.json(
+        { error: err instanceof Error ? err.message : "Login failed" },
+        { status: 401 },
+      );
+    }
+  }
 
   if (isDemoHost || isDemoAgency || isDemoAdmin) {
     const targetEmail = isDemoAdmin
@@ -88,12 +119,18 @@ export async function POST(req: Request) {
     return response;
   }
 
-  // Fallback to Supabase authentication if configured
+  // Fallback to Supabase authentication or demo user if configured
   try {
     const supabase = await createClient();
-    const { data, error } = await supabase.auth.signInWithPassword(parsed.data);
-    if (error) return NextResponse.json({ error: error.message }, { status: 401 });
-    return NextResponse.json({ ok: true, user: data.user });
+    const { data, error } = await supabase.auth.signInWithPassword({ email: normalizedEmail, password });
+    if (error || !data.user) {
+      return NextResponse.json({ error: error?.message || "Invalid login credentials" }, { status: 401 });
+    }
+    const synced = await syncSupabaseUserToPrisma(data.user);
+    return NextResponse.json({
+      ok: true,
+      user: { id: synced.id, email: synced.email, name: synced.name, role: synced.role },
+    });
   } catch (err: unknown) {
     return NextResponse.json(
       { error: err instanceof Error ? err.message : "Login failed" },

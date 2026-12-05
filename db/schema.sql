@@ -823,6 +823,12 @@ CREATE UNIQUE INDEX IF NOT EXISTS "users_referral_code_key" ON "users"("referral
 CREATE INDEX IF NOT EXISTS "users_referred_by_id_idx" ON "users"("referred_by_id");
 
 -- CreateIndex
+CREATE UNIQUE INDEX IF NOT EXISTS "organizations_name_key" ON "organizations"("name");
+
+-- CreateIndex (case-insensitive uniqueness for Organization names)
+CREATE UNIQUE INDEX IF NOT EXISTS "organizations_name_lower_key" ON "organizations"(LOWER("name"));
+
+-- CreateIndex
 CREATE UNIQUE INDEX IF NOT EXISTS "organizations_slug_key" ON "organizations"("slug");
 
 -- CreateIndex

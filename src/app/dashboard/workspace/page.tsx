@@ -3,6 +3,8 @@ import { createClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { getWorkspaceSummary } from "@/lib/workspace";
+import { syncSupabaseUserToPrisma } from "@/lib/supabase/sync-user";
+import { getUserPrimaryOrganization } from "@/lib/org-name";
 import {
   Rocket, FilePlus2, ShoppingBag, Save as SaveIcon, Crown, TrendingUp, Layers, Sparkles, ArrowRight, BadgeCheck,
 } from "lucide-react";
@@ -17,12 +19,10 @@ export default async function WorkspacePage() {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/login?next=/dashboard/workspace");
 
-  const [summary, dbUser] = await Promise.all([
-    getWorkspaceSummary(user.id),
-    prisma.user.findUnique({
-      where: { id: user.id },
-      select: { id: true, email: true, name: true, avatar_url: true, role: true },
-    }),
+  const dbUser = await syncSupabaseUserToPrisma(user);
+  const [summary, primaryOrg] = await Promise.all([
+    getWorkspaceSummary(dbUser.id),
+    getUserPrimaryOrganization(dbUser.id),
   ]);
   const recentSales = await prisma.templatePurchase.findMany({
     where: { template: { owner_user_id: user.id } },
@@ -68,10 +68,16 @@ export default async function WorkspacePage() {
               Your Workspace
             </div>
             <h1 className="mt-2 font-serif text-2xl sm:text-3xl font-bold tracking-tight text-stone-900">
-              {dbUser?.name || user.email?.split("@")[0]}&apos;s Studio
+              {primaryOrg?.name || dbUser?.name || user.email?.split("@")[0]}&apos;s Studio
             </h1>
             <p className="mt-0.5 text-xs text-stone-500">
-              Create templates, import from the community, and set your own prices.
+              {primaryOrg ? (
+                <span>
+                  Unique Studio Org: <strong className="font-mono text-stone-700">@{primaryOrg.slug}</strong> · Create templates, import from community, and set prices.
+                </span>
+              ) : (
+                "Create templates, import from the community, and set your own prices."
+              )}
             </p>
           </div>
         </div>
@@ -108,8 +114,15 @@ export default async function WorkspacePage() {
         <Stat tone="sky" icon={Sparkles} label="Live Invitations" value={summary.invitations.live} caption={`${summary.invitations.total} total`} />
       </div>
 
-      {/* Creator Profile & Picture Management */}
-      <CreatorProfileCard initialUser={dbUser || { id: user.id, email: user.email }} />
+      {/* Creator Profile, Unique Org Name & Picture Management */}
+      <CreatorProfileCard
+        initialUser={dbUser || { id: user.id, email: user.email }}
+        initialOrganization={
+          primaryOrg
+            ? { id: primaryOrg.id, name: primaryOrg.name, slug: primaryOrg.slug }
+            : null
+        }
+      />
 
       {/* Creator Marketplace Wallet (90% Earnings / 10% Platform Fee) */}
       <CreatorWalletCard

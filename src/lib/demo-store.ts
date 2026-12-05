@@ -103,7 +103,12 @@ function matchesCondition(rowVal: DynamicValue, cond: DynamicValue): boolean {
     }
     return rowVal === cond;
   }
-  if ("equals" in cond) return rowVal === cond.equals;
+  if ("equals" in cond) {
+    if (cond.mode === "insensitive" && typeof rowVal === "string" && typeof cond.equals === "string") {
+      return rowVal.toLowerCase() === cond.equals.toLowerCase();
+    }
+    return rowVal === cond.equals;
+  }
   if ("not" in cond) return !matchesCondition(rowVal, cond.not);
   if ("in" in cond && Array.isArray(cond.in)) return cond.in.includes(rowVal);
   if ("notIn" in cond && Array.isArray(cond.notIn)) return !cond.notIn.includes(rowVal);

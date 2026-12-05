@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef } from "react";
+import { useEffect, useState, useRef } from "react";
 import {
   User,
   Upload,
@@ -13,6 +13,7 @@ import {
   Crown,
   ShieldCheck,
   RefreshCw,
+  Building2,
 } from "lucide-react";
 import { compressUploadAsset } from "@/lib/client-compressor";
 import { formatBytes } from "@/lib/svg-compressor";
@@ -25,6 +26,11 @@ interface CreatorProfileProps {
     avatar_url?: string | null;
     role?: string;
   };
+  initialOrganization?: {
+    id: string;
+    name: string;
+    slug: string;
+  } | null;
 }
 
 const PRESET_AVATARS = [
@@ -55,8 +61,14 @@ const PRESET_AVATARS = [
   },
 ];
 
-export function CreatorProfileCard({ initialUser }: CreatorProfileProps) {
+export function CreatorProfileCard({ initialUser, initialOrganization = null }: CreatorProfileProps) {
   const [name, setName] = useState(initialUser.name || "");
+  const [orgName, setOrgName] = useState(initialOrganization?.name || "");
+  const [orgSlug, setOrgSlug] = useState(initialOrganization?.slug || "");
+  const [orgAvailability, setOrgAvailability] = useState<{
+    status: "idle" | "checking" | "available" | "taken";
+    message?: string;
+  }>({ status: "idle" });
   const [avatarUrl, setAvatarUrl] = useState(initialUser.avatar_url || "");
   const [previewUrl, setPreviewUrl] = useState(initialUser.avatar_url || "");
   const [fileToUpload, setFileToUpload] = useState<File | null>(null);
@@ -64,6 +76,36 @@ export function CreatorProfileCard({ initialUser }: CreatorProfileProps) {
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<{ type: "success" | "error"; msg: string } | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    const trimmed = orgName.trim();
+    if (!trimmed || trimmed.toLowerCase() === (initialOrganization?.name || "").toLowerCase()) {
+      const id = requestAnimationFrame(() => setOrgAvailability({ status: "idle" }));
+      return () => cancelAnimationFrame(id);
+    }
+
+    const timer = setTimeout(() => {
+      setOrgAvailability({ status: "checking" });
+      fetch(`/api/org/check-name?name=${encodeURIComponent(trimmed)}`)
+        .then((r) => r.json())
+        .then((d: { available?: boolean; suggestedSlug?: string }) => {
+          if (d.available) {
+            setOrgAvailability({
+              status: "available",
+              message: `Available (@${d.suggestedSlug})`,
+            });
+          } else {
+            setOrgAvailability({
+              status: "taken",
+              message: `"${trimmed}" is already taken — choose a unique name.`,
+            });
+          }
+        })
+        .catch(() => setOrgAvailability({ status: "idle" }));
+    }, 320);
+
+    return () => clearTimeout(timer);
+  }, [orgName, initialOrganization?.name]);
 
   async function handleFileSelect(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -111,6 +153,29 @@ export function CreatorProfileCard({ initialUser }: CreatorProfileProps) {
     setFeedback(null);
 
     try {
+      let orgSavedMsg = "";
+      const trimmedOrg = orgName.trim();
+      if (trimmedOrg && trimmedOrg !== (initialOrganization?.name || "")) {
+        const orgRes = await fetch("/api/workspace/org", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name: trimmedOrg }),
+        });
+        const orgData = (await orgRes.json()) as {
+          error?: string;
+          organization?: { name: string; slug: string };
+        };
+        if (!orgRes.ok) {
+          throw new Error(orgData.error || "Failed to save unique organization name");
+        }
+        if (orgData.organization) {
+          setOrgName(orgData.organization.name);
+          setOrgSlug(orgData.organization.slug);
+          setOrgAvailability({ status: "idle" });
+          orgSavedMsg = ` & unique org "@${orgData.organization.slug}"`;
+        }
+      }
+
       if (fileToUpload) {
         // Multipart upload (already compressed on client)
         const fd = new FormData();
@@ -133,7 +198,7 @@ export function CreatorProfileCard({ initialUser }: CreatorProfileProps) {
           data.compression?.applied && data.compression.savedPercent > 0
             ? ` (Saved ${data.compression.savedPercent}% storage: ${formatBytes(data.compression.compressedBytes)})`
             : "";
-        setFeedback({ type: "success", msg: `Profile photo updated${savedInfo}!` });
+        setFeedback({ type: "success", msg: `Profile photo${orgSavedMsg} updated${savedInfo}!` });
       } else {
         // Direct update
         const res = await fetch("/api/workspace/profile/avatar", {
@@ -148,7 +213,7 @@ export function CreatorProfileCard({ initialUser }: CreatorProfileProps) {
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || "Failed to save profile");
 
-        setFeedback({ type: "success", msg: "Creator profile saved successfully!" });
+        setFeedback({ type: "success", msg: `Creator profile${orgSavedMsg} saved successfully!` });
       }
     } catch (e) {
       setFeedback({
@@ -238,6 +303,36 @@ export function CreatorProfileCard({ initialUser }: CreatorProfileProps) {
               onChange={(e) => setName(e.target.value)}
               className="mt-1 w-full rounded-xl border border-stone-200 bg-white px-3.5 py-2 text-xs font-medium text-stone-900 focus:border-rose-500 focus:outline-none"
             />
+          </div>
+
+          <div>
+            <div className="flex items-center justify-between gap-2">
+              <label className="text-[11px] font-bold uppercase tracking-wider text-stone-600 flex items-center gap-1">
+                <Building2 className="h-3.5 w-3.5 text-rose-600" />
+                <span>Unique Organization / Studio Name</span>
+              </label>
+              {orgSlug && (
+                <span className="rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-mono font-bold text-rose-800">
+                  @{orgSlug}
+                </span>
+              )}
+            </div>
+            <input
+              type="text"
+              placeholder="e.g. Vedic Royale Studio (must be unique)"
+              value={orgName}
+              onChange={(e) => setOrgName(e.target.value)}
+              className="mt-1 w-full rounded-xl border border-stone-200 bg-white px-3.5 py-2 text-xs font-semibold text-stone-900 focus:border-rose-500 focus:outline-none"
+            />
+            {orgAvailability.status === "checking" && (
+              <span className="text-[10px] text-stone-500 mt-1 block">Checking organization uniqueness…</span>
+            )}
+            {orgAvailability.status === "available" && (
+              <span className="text-[10px] font-bold text-emerald-700 mt-1 block">✓ {orgAvailability.message}</span>
+            )}
+            {orgAvailability.status === "taken" && (
+              <span className="text-[10px] font-bold text-rose-600 mt-1 block">✗ {orgAvailability.message}</span>
+            )}
           </div>
 
           <div>

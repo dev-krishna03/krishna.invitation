@@ -1,10 +1,10 @@
 "use client";
 
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AuthShell } from "@/components/auth/AuthShell";
-import { User, Mail, Lock, ArrowRight, Eye, EyeOff, Tag } from "lucide-react";
+import { User, Mail, Lock, ArrowRight, Eye, EyeOff, Tag, Building2 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 
 function RegisterForm() {
@@ -13,6 +13,8 @@ function RegisterForm() {
   const ref = searchParams.get("ref") ?? undefined;
 
   const [name, setName] = useState("");
+  const [orgName, setOrgName] = useState("");
+  const [orgStatus, setOrgStatus] = useState<{ state: "idle" | "checking" | "available" | "taken"; text?: string }>({ state: "idle" });
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
@@ -20,8 +22,34 @@ function RegisterForm() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
+  useEffect(() => {
+    const trimmed = orgName.trim();
+    if (trimmed.length < 2) {
+      const id = requestAnimationFrame(() => setOrgStatus({ state: "idle" }));
+      return () => cancelAnimationFrame(id);
+    }
+    const t = setTimeout(() => {
+      setOrgStatus({ state: "checking" });
+      fetch(`/api/org/check-name?name=${encodeURIComponent(trimmed)}`)
+        .then((r) => r.json())
+        .then((d: { available?: boolean; suggestedSlug?: string }) => {
+          if (d.available) {
+            setOrgStatus({ state: "available", text: `Available (@${d.suggestedSlug})` });
+          } else {
+            setOrgStatus({ state: "taken", text: `"${trimmed}" is already taken` });
+          }
+        })
+        .catch(() => setOrgStatus({ state: "idle" }));
+    }, 320);
+    return () => clearTimeout(t);
+  }, [orgName]);
+
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (orgStatus.state === "taken") {
+      setError("Please choose a unique organization / studio name.");
+      return;
+    }
     if (password !== confirm) {
       setError("Passwords do not match");
       return;
@@ -36,7 +64,13 @@ function RegisterForm() {
       const res = await fetch("/api/auth/register", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ name, email, password, referralCode: ref }),
+        body: JSON.stringify({
+          name,
+          email,
+          password,
+          referralCode: ref,
+          ...(orgName.trim() ? { orgName: orgName.trim() } : {}),
+        }),
       });
       setLoading(false);
       if (!res.ok) {
@@ -71,6 +105,31 @@ function RegisterForm() {
               className="w-full rounded-xl border border-stone-200 bg-stone-50/50 py-2.5 pl-10 pr-4 text-xs text-stone-900 placeholder-stone-400 focus:border-rose-600 focus:bg-white focus:outline-none focus:ring-1 focus:ring-rose-600 transition-all"
             />
           </div>
+        </div>
+
+        {/* Unique Creator Organization / Studio Name (Optional) */}
+        <div>
+          <label className="block text-xs font-semibold text-stone-700 mb-1">
+            Studio / Organization Name <span className="text-stone-400 font-normal">(optional · unique for creators)</span>
+          </label>
+          <div className="relative">
+            <Building2 className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-400" />
+            <input
+              placeholder="e.g. Vedic Royale Atelier"
+              value={orgName}
+              onChange={(e) => setOrgName(e.target.value)}
+              className="w-full rounded-xl border border-stone-200 bg-stone-50/50 py-2.5 pl-10 pr-4 text-xs text-stone-900 placeholder-stone-400 focus:border-rose-600 focus:bg-white focus:outline-none focus:ring-1 focus:ring-rose-600 transition-all"
+            />
+          </div>
+          {orgStatus.state === "checking" && (
+            <p className="mt-1 text-[10px] text-stone-500">Checking availability…</p>
+          )}
+          {orgStatus.state === "available" && (
+            <p className="mt-1 text-[10px] font-bold text-emerald-700">✓ {orgStatus.text}</p>
+          )}
+          {orgStatus.state === "taken" && (
+            <p className="mt-1 text-[10px] font-bold text-rose-600">✗ {orgStatus.text}</p>
+          )}
         </div>
 
         {/* Email */}
