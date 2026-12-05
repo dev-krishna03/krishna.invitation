@@ -33,6 +33,7 @@ export function CreateWizard({ templates }: { templates: Template[] }) {
   const [selectedPlanDays, setSelectedPlanDays] = useState<number>(30);
   const [title, setTitle] = useState("");
   const [eventType, setEventType] = useState("wedding");
+  const [inviteLocale, setInviteLocale] = useState<"en" | "gu" | "hi">("en");
   const [data, setData] = useState<Record<string, string>>({});
   const [coupon, setCoupon] = useState("");
   const [discount, setDiscount] = useState(0);
@@ -154,6 +155,7 @@ export function CreateWizard({ templates }: { templates: Template[] }) {
         templateId: template.id,
         title,
         eventType,
+        locale: inviteLocale,
         data: fullData,
       }),
     });
@@ -571,16 +573,33 @@ export function CreateWizard({ templates }: { templates: Template[] }) {
                 </div>
               </div>
 
-              <div>
-                <label className="block text-[11px] font-semibold text-[#12042F] mb-1">
-                  Event Date
-                </label>
-                <input
-                  placeholder="e.g. 12 December 2026"
-                  value={data.eventDate || ""}
-                  onChange={(e) => setData({ ...data, eventDate: e.target.value })}
-                  className="w-full rounded-2xl border border-[#E5D9FC] bg-white p-3 text-xs text-[#12042F] focus:outline-none focus:border-[#6520EE] focus:ring-1 focus:ring-[#6520EE]"
-                />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[11px] font-semibold text-[#12042F] mb-1">
+                    Event Date
+                  </label>
+                  <input
+                    placeholder="e.g. 12 December 2026"
+                    value={data.eventDate || ""}
+                    onChange={(e) => setData({ ...data, eventDate: e.target.value })}
+                    className="w-full rounded-2xl border border-[#E5D9FC] bg-white p-3 text-xs text-[#12042F] focus:outline-none focus:border-[#6520EE] focus:ring-1 focus:ring-[#6520EE]"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-semibold text-[#12042F] mb-1">
+                    Invitation Language
+                  </label>
+                  <select
+                    value={inviteLocale}
+                    onChange={(e) => setInviteLocale(e.target.value as "en" | "gu" | "hi")}
+                    className="w-full rounded-2xl border border-[#E5D9FC] bg-white p-3 text-xs text-[#12042F] focus:outline-none focus:border-[#6520EE] focus:ring-1 focus:ring-[#6520EE]"
+                  >
+                    <option value="en">English (en)</option>
+                    <option value="gu">ગુજરાતી (Gujarati)</option>
+                    <option value="hi">हिंदी (Hindi)</option>
+                  </select>
+                </div>
               </div>
 
               <div>

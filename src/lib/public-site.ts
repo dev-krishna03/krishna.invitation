@@ -1,5 +1,6 @@
 import { prisma } from "./prisma";
 import { getSetting } from "./settings";
+import { ALL_SUPPORTED_LOCALES, normalizeLocale, type SupportedLocale } from "./i18n";
 
 export interface PublicPolicyLink {
   slug: string;
@@ -40,6 +41,8 @@ export interface PublicSiteConfig {
   maintenanceMessage: string;
   defaultMetaTitle: string;
   defaultMetaDescription: string;
+  defaultLocale: SupportedLocale;
+  enabledLocales: SupportedLocale[];
 }
 
 export const DEFAULT_PUBLIC_SITE_CONFIG: PublicSiteConfig = {
@@ -82,6 +85,8 @@ export const DEFAULT_PUBLIC_SITE_CONFIG: PublicSiteConfig = {
   defaultMetaTitle: "Invitation • Luxury Digital Invitations for Every Celebration",
   defaultMetaDescription:
     "Design and share bespoke digital invitations for Weddings, Gruh Vastu, Engagements, Baby Showers, Birthdays, and cultural festivities with instant WhatsApp RSVPs.",
+  defaultLocale: "en",
+  enabledLocales: ["en", "gu", "hi"],
 };
 
 export async function getPublicSiteConfig(): Promise<PublicSiteConfig> {
@@ -94,10 +99,22 @@ export async function getPublicSiteConfig(): Promise<PublicSiteConfig> {
     ]);
 
     const raw = stored && typeof stored === "object" && !Array.isArray(stored) ? stored : {};
+    const validEnabled = Array.isArray(raw.enabledLocales)
+      ? raw.enabledLocales
+          .map((l) => normalizeLocale(l))
+          .filter((v, idx, arr) => arr.indexOf(v) === idx)
+      : ALL_SUPPORTED_LOCALES;
+    const enabledLocales = validEnabled.length > 0 ? validEnabled : ALL_SUPPORTED_LOCALES;
+    const defaultLocaleCandidate = normalizeLocale(raw.defaultLocale, "en");
+    const defaultLocale = enabledLocales.includes(defaultLocaleCandidate)
+      ? defaultLocaleCandidate
+      : enabledLocales[0];
 
     return {
       ...DEFAULT_PUBLIC_SITE_CONFIG,
       ...raw,
+      defaultLocale,
+      enabledLocales,
       brandName: raw.brandName || (legacySiteName ? legacySiteName.split(".")[0] : "") || DEFAULT_PUBLIC_SITE_CONFIG.brandName,
       supportEmail: raw.supportEmail || legacySupportEmail || DEFAULT_PUBLIC_SITE_CONFIG.supportEmail,
       aboutStory: raw.aboutStory || legacyAbout || DEFAULT_PUBLIC_SITE_CONFIG.aboutStory,

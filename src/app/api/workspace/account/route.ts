@@ -1,7 +1,9 @@
 import { NextResponse } from "next/server";
+import { cookies } from "next/headers";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth-guard";
+import { LOCALE_COOKIE } from "@/lib/i18n";
 
 const Body = z.object({
   name: z.string().trim().min(1).max(120).optional(),
@@ -37,6 +39,15 @@ export async function PUT(req: Request) {
       referral_credit: true,
     },
   });
+
+  if (parsed.data.locale) {
+    const jar = await cookies();
+    jar.set(LOCALE_COOKIE, parsed.data.locale, {
+      path: "/",
+      sameSite: "lax",
+      maxAge: 365 * 24 * 60 * 60,
+    });
+  }
 
   return NextResponse.json({ ok: true, user: updated });
 }

@@ -3,8 +3,10 @@
 import { useState } from "react";
 import { CheckCircle2, ArrowRight } from "lucide-react";
 import { motion } from "framer-motion";
+import { getMessages, type SupportedLocale } from "@/lib/i18n";
 
-export function ContactFormClient() {
+export function ContactFormClient({ locale = "en" }: { locale?: SupportedLocale }) {
+  const t = getMessages(locale).contact;
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [message, setMessage] = useState("");
@@ -45,11 +47,10 @@ export function ContactFormClient() {
             <CheckCircle2 className="h-8 w-8" />
           </motion.div>
           <h3 className="mt-4 font-serif text-2xl font-bold text-stone-900">
-            Message Received!
+            {t.sentTitle}
           </h3>
           <p className="mt-2 text-xs sm:text-sm text-stone-600 max-w-sm mx-auto">
-            Thank you for reaching out. Our celebration concierge team will reply to your
-            email shortly.
+            {t.sentBody}
           </p>
           <button
             type="button"
@@ -61,14 +62,14 @@ export function ContactFormClient() {
             }}
             className="mt-6 rounded-full border border-stone-300 px-5 py-2 text-xs font-semibold text-stone-700 hover:bg-stone-50"
           >
-            Send another message
+            {t.sendAnother}
           </button>
         </div>
       ) : (
         <form className="space-y-4" onSubmit={submit}>
           <div>
             <label className="block text-xs font-semibold text-stone-700 mb-1">
-              Your Name
+              {t.yourName}
             </label>
             <input
               required
@@ -81,7 +82,7 @@ export function ContactFormClient() {
 
           <div>
             <label className="block text-xs font-semibold text-stone-700 mb-1">
-              Email Address
+              {t.emailAddress}
             </label>
             <input
               required
@@ -95,7 +96,7 @@ export function ContactFormClient() {
 
           <div>
             <label className="block text-xs font-semibold text-stone-700 mb-1">
-              How Can We Help?
+              {t.howCanWeHelp}
             </label>
             <textarea
               required
@@ -114,7 +115,7 @@ export function ContactFormClient() {
             disabled={loading}
             className="w-full flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-rose-600 to-amber-600 py-3 text-xs font-bold text-white shadow-md shadow-rose-900/15 hover:brightness-105 transition-all disabled:opacity-50"
           >
-            <span>{loading ? "Sending..." : "Send Message"}</span>
+            <span>{loading ? t.sending : t.sendMessage}</span>
             {!loading && <ArrowRight className="h-3.5 w-3.5" />}
           </button>
         </form>

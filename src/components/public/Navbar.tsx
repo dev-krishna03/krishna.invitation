@@ -5,26 +5,38 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import { Sparkles, Menu, X, ArrowRight } from "lucide-react";
-
-const NAV_LINKS = [
-  { href: "/gallery", label: "Templates" },
-  { href: "/editor", label: "Studio Editor" },
-  { href: "/#features", label: "Features" },
-  { href: "/pricing", label: "Pricing" },
-  { href: "/affiliates", label: "Affiliates" },
-  { href: "/about", label: "About" },
-  { href: "/contact", label: "Contact" },
-];
+import {
+  ALL_SUPPORTED_LOCALES,
+  getMessages,
+  type SupportedLocale,
+} from "@/lib/i18n";
+import { LanguageSwitcher } from "@/components/public/LanguageSwitcher";
 
 export function Navbar({
   brandName = "krishna",
   brandDotPart = ".invites",
+  locale = "en",
+  enabledLocales = ALL_SUPPORTED_LOCALES,
 }: {
   brandName?: string;
   brandDotPart?: string;
+  locale?: SupportedLocale;
+  enabledLocales?: SupportedLocale[];
 } = {}) {
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const t = getMessages(locale);
+
+  const navLinks = [
+    { href: "/gallery", label: t.nav.templates },
+    { href: "/editor", label: t.nav.editor },
+    { href: "/#features", label: t.nav.features },
+    { href: "/pricing", label: t.nav.pricing },
+    { href: "/affiliates", label: t.nav.affiliates },
+    { href: "/about", label: t.nav.about },
+    { href: "/contact", label: t.nav.contact },
+  ];
+
   const dotPrefix = brandDotPart.startsWith(".") ? brandDotPart.slice(1) : brandDotPart;
   const hasDot = brandDotPart.startsWith(".");
 
@@ -52,14 +64,14 @@ export function Navbar({
         </Link>
 
         {/* Desktop Navigation Links */}
-        <nav className="hidden md:flex items-center gap-1.5" aria-label="Sections">
-          {NAV_LINKS.map((link) => {
+        <nav className="hidden lg:flex items-center gap-1" aria-label="Sections">
+          {navLinks.map((link) => {
             const isActive = pathname === link.href;
             return (
               <Link
                 key={link.href}
                 href={link.href}
-                className={`rounded-full px-4 py-1.5 text-xs font-semibold transition-all duration-200 no-underline ${
+                className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all duration-200 no-underline ${
                   isActive
                     ? "bg-[#F5F1FE] text-[#6520EE] font-bold"
                     : "text-stone-600 hover:text-[#12042F] hover:bg-[#F5F1FE]/60"
@@ -72,19 +84,20 @@ export function Navbar({
         </nav>
 
         {/* Action Buttons */}
-        <div className="hidden sm:flex items-center gap-3">
+        <div className="hidden sm:flex items-center gap-2.5">
+          <LanguageSwitcher locale={locale} enabledLocales={enabledLocales} variant="navbar" />
           <Link
             href="/login"
-            className="rounded-full px-4 py-1.5 text-xs font-semibold text-stone-700 hover:text-[#12042F] hover:bg-stone-50 transition-colors no-underline"
+            className="rounded-full px-3.5 py-1.5 text-xs font-semibold text-stone-700 hover:text-[#12042F] hover:bg-stone-50 transition-colors no-underline"
           >
-            Sign in
+            {t.nav.signIn}
           </Link>
           <motion.div whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }}>
             <Link
               href="/gallery"
-              className="inline-flex items-center gap-1.5 rounded-full bg-[#6520EE] px-5 py-2 text-xs font-bold text-white shadow-md shadow-[#6520EE]/20 hover:bg-[#5213D2] transition-all no-underline"
+              className="inline-flex items-center gap-1.5 rounded-full bg-[#6520EE] px-4 py-2 text-xs font-bold text-white shadow-md shadow-[#6520EE]/20 hover:bg-[#5213D2] transition-all no-underline"
             >
-              <span>View templates</span>
+              <span>{t.nav.viewTemplates}</span>
               <ArrowRight className="h-3.5 w-3.5" />
             </Link>
           </motion.div>
@@ -95,7 +108,7 @@ export function Navbar({
           type="button"
           onClick={() => setMobileOpen(!mobileOpen)}
           aria-label={mobileOpen ? "Close menu" : "Open menu"}
-          className="sm:hidden flex h-9 w-9 items-center justify-center rounded-full text-stone-700 hover:bg-[#F5F1FE] transition-colors"
+          className="lg:hidden flex h-9 w-9 items-center justify-center rounded-full text-stone-700 hover:bg-[#F5F1FE] transition-colors"
         >
           {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
         </button>
@@ -109,9 +122,9 @@ export function Navbar({
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -8 }}
             transition={{ duration: 0.2 }}
-            className="sm:hidden mx-auto mt-2 max-w-[1120px] rounded-3xl border border-[#E5D9FC] bg-white p-5 shadow-xl shadow-[#6520EE]/10 flex flex-col gap-2"
+            className="lg:hidden mx-auto mt-2 max-w-[1120px] rounded-3xl border border-[#E5D9FC] bg-white p-5 shadow-xl shadow-[#6520EE]/10 flex flex-col gap-2"
           >
-            {NAV_LINKS.map((link) => (
+            {navLinks.map((link) => (
               <Link
                 key={link.href}
                 href={link.href}
@@ -120,18 +133,21 @@ export function Navbar({
                 {link.label}
               </Link>
             ))}
+            <div className="pt-2">
+              <LanguageSwitcher locale={locale} enabledLocales={enabledLocales} variant="sidebar" />
+            </div>
             <div className="mt-2 pt-3 border-t border-stone-100 flex flex-col gap-2">
               <Link
                 href="/login"
                 className="w-full text-center rounded-full border border-stone-200 py-2.5 text-xs font-semibold text-stone-800 hover:bg-stone-50"
               >
-                Sign in
+                {t.nav.signIn}
               </Link>
               <Link
                 href="/gallery"
                 className="w-full text-center rounded-full bg-[#6520EE] py-2.5 text-xs font-bold text-white shadow-md shadow-[#6520EE]/25 hover:bg-[#5213D2]"
               >
-                View templates
+                {t.nav.viewTemplates}
               </Link>
             </div>
           </motion.nav>

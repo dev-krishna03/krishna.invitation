@@ -1,4 +1,6 @@
 import { getPublicSiteConfig } from "@/lib/public-site";
+import { getActiveRequestLocale } from "@/lib/i18n-server";
+import { getMessages } from "@/lib/i18n";
 import { PublicPageShell } from "@/components/public/PublicPageShell";
 import { Reveal } from "@/components/motion/Reveal";
 import { Sparkles, TreePine, Music } from "lucide-react";
@@ -13,6 +15,8 @@ export const metadata = {
 
 export default async function AboutPage() {
   const cfg = await getPublicSiteConfig();
+  const locale = await getActiveRequestLocale(cfg.defaultLocale);
+  const t = getMessages(locale);
   const displayBrand = `${cfg.brandName}${cfg.brandDotPart}`;
 
   return (
@@ -37,26 +41,26 @@ export default async function AboutPage() {
         <div className="mt-14 grid grid-cols-2 gap-4 sm:grid-cols-4">
           <div className="rounded-2xl border border-stone-200/80 bg-white p-5 text-center shadow-sm">
             <div className="font-serif text-3xl font-bold text-rose-700">{cfg.statInvitesSent}</div>
-            <div className="mt-1 text-xs text-stone-500 font-medium">Invites Sent</div>
+            <div className="mt-1 text-xs text-stone-500 font-medium">{t.about.invitesSent}</div>
           </div>
           <div className="rounded-2xl border border-stone-200/80 bg-white p-5 text-center shadow-sm">
             <div className="font-serif text-3xl font-bold text-amber-600">{cfg.statRsvpsTracked}</div>
-            <div className="mt-1 text-xs text-stone-500 font-medium">RSVPs Tracked</div>
+            <div className="mt-1 text-xs text-stone-500 font-medium">{t.about.rsvpsTracked}</div>
           </div>
           <div className="rounded-2xl border border-stone-200/80 bg-white p-5 text-center shadow-sm">
             <div className="font-serif text-3xl font-bold text-emerald-700">{cfg.statPaperSaved}</div>
-            <div className="mt-1 text-xs text-stone-500 font-medium">Paper Saved</div>
+            <div className="mt-1 text-xs text-stone-500 font-medium">{t.about.paperSaved}</div>
           </div>
           <div className="rounded-2xl border border-stone-200/80 bg-white p-5 text-center shadow-sm">
             <div className="font-serif text-3xl font-bold text-stone-800">{cfg.statLanguages}</div>
-            <div className="mt-1 text-xs text-stone-500 font-medium">Languages</div>
+            <div className="mt-1 text-xs text-stone-500 font-medium">{t.about.languages}</div>
           </div>
         </div>
 
         {/* Story Section */}
         <div className="mt-14 space-y-6 text-xs sm:text-sm text-stone-700 leading-relaxed rounded-3xl border border-stone-200/80 bg-white p-8 sm:p-12 shadow-sm">
           <h2 className="font-serif text-2xl font-bold text-stone-900">
-            Why We Built {displayBrand}
+            {t.about.whyWeBuilt} {displayBrand}
           </h2>
           <p className="whitespace-pre-line">{cfg.aboutStory}</p>
           <p className="whitespace-pre-line">{cfg.aboutMission}</p>
@@ -67,10 +71,8 @@ export default async function AboutPage() {
                 <Music className="h-5 w-5" />
               </span>
               <div>
-                <h3 className="font-serif font-bold text-stone-900">Soulful Musical Ambiance</h3>
-                <p className="mt-1 text-xs text-stone-500">
-                  Every card comes alive with celebratory shehnai, sitar, or your personalized audio tracks.
-                </p>
+                <h3 className="font-serif font-bold text-stone-900">{t.about.musicTitle}</h3>
+                <p className="mt-1 text-xs text-stone-500">{t.about.musicDesc}</p>
               </div>
             </div>
 
@@ -79,10 +81,8 @@ export default async function AboutPage() {
                 <TreePine className="h-5 w-5" />
               </span>
               <div>
-                <h3 className="font-serif font-bold text-stone-900">Sustainable &amp; Eco-Friendly</h3>
-                <p className="mt-1 text-xs text-stone-500">
-                  Zero paper waste, zero carbon shipping, and 100% elegant digital delivery.
-                </p>
+                <h3 className="font-serif font-bold text-stone-900">{t.about.ecoTitle}</h3>
+                <p className="mt-1 text-xs text-stone-500">{t.about.ecoDesc}</p>
               </div>
             </div>
           </div>
@@ -94,7 +94,7 @@ export default async function AboutPage() {
             href="/gallery"
             className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-rose-600 to-amber-600 px-6 py-3 text-xs font-bold text-white shadow-md shadow-rose-900/15 hover:brightness-105 transition-all"
           >
-            <span>Explore Designs &amp; Start Free</span>
+            <span>{t.about.exploreCta}</span>
             <Sparkles className="h-3.5 w-3.5" />
           </Link>
         </div>

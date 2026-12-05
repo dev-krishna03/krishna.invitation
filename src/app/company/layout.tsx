@@ -1,6 +1,9 @@
 import { createClient } from "@/lib/supabase/server";
 import { prisma } from "@/lib/prisma";
 import { CompanyShell } from "@/components/company/CompanyShell";
+import { getPublicSiteConfig } from "@/lib/public-site";
+import { getActiveRequestLocale } from "@/lib/i18n-server";
+import { normalizeLocale } from "@/lib/i18n";
 
 export const metadata = {
   title: "Agency Studio & Invitation Editor • Invitation",
@@ -48,5 +51,21 @@ export default async function CompanyLayout({ children }: { children: React.Reac
     }
   }
 
-  return <CompanyShell orgName={orgName}>{children}</CompanyShell>;
+  const siteConfig = await getPublicSiteConfig();
+  let userLocale = siteConfig.defaultLocale;
+  if (user) {
+    const dbUser = await prisma.user.findUnique({ where: { id: user.id }, select: { locale: true } });
+    userLocale = normalizeLocale(dbUser?.locale, siteConfig.defaultLocale);
+  }
+  const locale = await getActiveRequestLocale(userLocale);
+
+  return (
+    <CompanyShell
+      orgName={orgName}
+      locale={locale}
+      enabledLocales={siteConfig.enabledLocales}
+    >
+      {children}
+    </CompanyShell>
+  );
 }

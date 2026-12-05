@@ -7,6 +7,7 @@ import {
   ExternalLink,
   Globe,
   Info,
+  Languages,
   Loader2,
   Mail,
   Megaphone,
@@ -14,6 +15,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import type { PublicSiteConfig } from "@/lib/public-site";
+import { ALL_SUPPORTED_LOCALES, LOCALE_META, type SupportedLocale } from "@/lib/i18n";
 
 type TabId = "brand" | "hero" | "about" | "contact";
 
@@ -248,6 +250,55 @@ export function PublicSiteControlCard({ initialConfig }: { initialConfig: Public
               onChange={(e) => setCfg({ ...cfg, maintenanceMessage: e.target.value })}
               className="w-full rounded-xl border border-amber-200 bg-white px-3 py-2 text-sm"
             />
+          </div>
+
+          <div className="rounded-xl border border-stone-200 bg-stone-50/70 p-4 space-y-3">
+            <div className="flex items-center gap-2 text-xs font-bold text-stone-800">
+              <Languages className="h-3.5 w-3.5 text-rose-700" />
+              <span>Multi-Language Platform Configuration</span>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
+              <label className="space-y-1">
+                <span className="text-xs font-semibold text-stone-600">Default Public Language</span>
+                <select
+                  value={cfg.defaultLocale}
+                  onChange={(e) => setCfg({ ...cfg, defaultLocale: e.target.value as SupportedLocale })}
+                  className="w-full rounded-xl border border-stone-200 bg-white px-3 py-2 text-sm"
+                >
+                  {ALL_SUPPORTED_LOCALES.map((code) => (
+                    <option key={code} value={code}>
+                      {LOCALE_META[code].nativeLabel} ({LOCALE_META[code].label})
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <div className="space-y-1">
+                <span className="text-xs font-semibold text-stone-600">Enabled Switcher Languages</span>
+                <div className="flex flex-wrap gap-3 pt-1.5">
+                  {ALL_SUPPORTED_LOCALES.map((code) => {
+                    const checked = cfg.enabledLocales.includes(code);
+                    return (
+                      <label key={code} className="inline-flex items-center gap-1.5 text-xs font-semibold text-stone-700">
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={(e) => {
+                            const next = e.target.checked
+                              ? Array.from(new Set([...cfg.enabledLocales, code]))
+                              : cfg.enabledLocales.filter((x) => x !== code);
+                            if (next.length === 0) return;
+                            const nextDefault = next.includes(cfg.defaultLocale) ? cfg.defaultLocale : next[0];
+                            setCfg({ ...cfg, enabledLocales: next, defaultLocale: nextDefault });
+                          }}
+                        />
+                        <span>{LOCALE_META[code].nativeLabel}</span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       ) : null}

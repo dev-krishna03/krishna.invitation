@@ -10,6 +10,8 @@ import { TestimonialsSection } from "@/components/landing/TestimonialsSection";
 import { CtaBanner } from "@/components/landing/CtaBanner";
 import { PublicPageShell } from "@/components/public/PublicPageShell";
 import { getPublicSiteConfig } from "@/lib/public-site";
+import { getActiveRequestLocale } from "@/lib/i18n-server";
+import { getMessages } from "@/lib/i18n";
 import { Sparkles, ArrowRight, Heart } from "lucide-react";
 
 export const dynamic = "force-dynamic";
@@ -34,6 +36,8 @@ export default async function Home() {
     }),
     getPublicSiteConfig(),
   ]);
+  const locale = await getActiveRequestLocale(siteConfig.defaultLocale);
+  const t = getMessages(locale);
 
   const occasions = eventTypes.map((e) => ({
     key: e.slug,
@@ -64,7 +68,7 @@ export default async function Home() {
               <Sparkles className="h-3.5 w-3.5 text-[#6520EE]" />
               <span>{siteConfig.heroBadge}</span>
               <span className="text-[#BDA0F8]">•</span>
-              <span className="text-[#12042F] font-bold">Digital Website Invites 💜</span>
+              <span className="text-[#12042F] font-bold">{t.home.pillSuffix} 💜</span>
             </div>
           </Reveal>
 
@@ -90,14 +94,14 @@ export default async function Home() {
                 href="/gallery"
                 className="inline-flex items-center gap-2 rounded-full bg-[#6520EE] hover:bg-[#5213D2] px-7 py-3.5 text-sm font-bold text-white shadow-lg shadow-[#6520EE]/25 hover:shadow-xl hover:shadow-[#6520EE]/35 transition-all hover:scale-[1.02] cursor-pointer no-underline"
               >
-                <span>View templates</span>
+                <span>{t.home.primaryCta}</span>
                 <ArrowRight className="h-4 w-4" />
               </Link>
               <Link
                 href="/pricing"
                 className="inline-flex items-center gap-2 rounded-full border border-[#E5D9FC] bg-white hover:bg-[#F5F1FE] px-6 py-3.5 text-sm font-bold text-[#12042F] transition-all hover:scale-[1.02] cursor-pointer no-underline shadow-sm"
               >
-                <span>Pay-by-days pricing</span>
+                <span>{t.footer.pricingPlans}</span>
               </Link>
             </div>
           </Reveal>

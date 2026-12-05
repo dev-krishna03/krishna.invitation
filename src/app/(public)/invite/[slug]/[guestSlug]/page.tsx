@@ -6,11 +6,21 @@ import { RsvpForm } from "@/components/RsvpForm";
 import { EventEndedView } from "@/components/invite/EventEndedView";
 import { GuestExtrasSuite } from "@/components/invite/GuestExtrasSuite";
 import { humanizeGuestSlug } from "@/lib/guest-slug";
+import { LanguageSwitcher } from "@/components/public/LanguageSwitcher";
+import { getActiveRequestLocale } from "@/lib/i18n-server";
+import { getMessages, LOCALE_META, normalizeLocale } from "@/lib/i18n";
 
 type Params = Promise<{ slug: string; guestSlug: string }>;
+type SearchParams = Promise<{ lang?: string }>;
 
-export default async function GuestInvitePage({ params }: { params: Params }) {
-  const { slug, guestSlug } = await params;
+export default async function GuestInvitePage({
+  params,
+  searchParams,
+}: {
+  params: Params;
+  searchParams: SearchParams;
+}) {
+  const [{ slug, guestSlug }, query] = await Promise.all([params, searchParams]);
 
   const invitation = await prisma.invitation.findUnique({
     where: { slug },
@@ -87,24 +97,39 @@ export default async function GuestInvitePage({ params }: { params: Params }) {
     created_at: w.created_at.toISOString(),
   }));
 
+  const cookieLocale = await getActiveRequestLocale(normalizeLocale(invitation.locale));
+  const effectiveLocale = query.lang
+    ? normalizeLocale(query.lang, cookieLocale)
+    : cookieLocale;
+  const tInvite = getMessages(effectiveLocale).invite;
+
   return (
-    <div className={invitation.is_protected ? "select-none" : ""}>
-      {/* Personalized Name-Based Guest Greeting Ribbon */}
-      <div className="bg-gradient-to-r from-[#12042F] via-[#311068] to-[#6520EE] px-4 py-2 text-center text-xs font-semibold text-white shadow-sm">
-        <span className="text-amber-300 mr-1.5">✦</span>
-        <span>Personal Invitation for </span>
-        <span className="font-bold text-amber-200 underline decoration-amber-400/60 underline-offset-4">
-          {effectiveGuestName}
-        </span>
-        <span className="text-amber-300 ml-1.5">✦</span>
+    <div
+      lang={effectiveLocale}
+      className={`${invitation.is_protected ? "select-none " : ""}${LOCALE_META[effectiveLocale].fontHintClass}`}
+    >
+      {/* Personalized Name-Based Guest Greeting Ribbon + Language Switcher */}
+      <div className="bg-gradient-to-r from-[#12042F] via-[#311068] to-[#6520EE] px-4 py-2 text-xs font-semibold text-white shadow-sm">
+        <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-2">
+          <div className="mx-auto sm:mx-0">
+            <span className="text-amber-300 mr-1.5">✦</span>
+            <span>{tInvite.personalRibbonPrefix} </span>
+            <span className="font-bold text-amber-200 underline decoration-amber-400/60 underline-offset-4">
+              {effectiveGuestName}
+            </span>
+            <span className="text-amber-300 ml-1.5">✦</span>
+          </div>
+          <LanguageSwitcher locale={effectiveLocale} variant="pills" />
+        </div>
       </div>
-      <Component data={data} guestName={effectiveGuestName} mapApiKey={mapApiKey} locale={invitation.locale} />
-      <RsvpForm slug={slug} guestSlug={guestSlug} prefilledName={effectiveGuestName} />
+      <Component data={data} guestName={effectiveGuestName} mapApiKey={mapApiKey} locale={effectiveLocale} />
+      <RsvpForm slug={slug} guestSlug={guestSlug} prefilledName={effectiveGuestName} locale={effectiveLocale} />
       <GuestExtrasSuite
         invitationId={invitation.id}
         slug={slug}
         title={invitation.title}
         events={formattedEvents}
+        initialLocale={effectiveLocale}
         guest={
           guest
             ? {

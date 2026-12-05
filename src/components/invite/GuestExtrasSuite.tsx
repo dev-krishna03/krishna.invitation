@@ -54,6 +54,7 @@ type Props = {
   giftUpiId?: string | null;
   giftNotes?: string | null;
   fontFamily?: string;
+  initialLocale?: "en" | "gu" | "hi";
 };
 
 const TRANSLATIONS = {
@@ -110,8 +111,9 @@ export function GuestExtrasSuite({
   initialWishes = [],
   giftUpiId,
   giftNotes,
+  initialLocale = "en",
 }: Props) {
-  const [locale, setLocale] = useState<"en" | "gu" | "hi">("en");
+  const [locale, setLocale] = useState<"en" | "gu" | "hi">(initialLocale);
   const t = TRANSLATIONS[locale];
 
   // Meal & Travel states

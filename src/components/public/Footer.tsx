@@ -5,14 +5,18 @@ import {
   type PublicPolicyLink,
   type PublicSiteConfig,
 } from "@/lib/public-site";
+import { getMessages, type SupportedLocale } from "@/lib/i18n";
 
 export function Footer({
   config = DEFAULT_PUBLIC_SITE_CONFIG,
   policies = [],
+  locale = "en",
 }: {
   config?: PublicSiteConfig;
   policies?: PublicPolicyLink[];
+  locale?: SupportedLocale;
 }) {
+  const t = getMessages(locale);
   const dotPrefix = config.brandDotPart.startsWith(".")
     ? config.brandDotPart.slice(1)
     : config.brandDotPart;
@@ -29,8 +33,8 @@ export function Footer({
                 <Sparkles className="h-4 w-4" />
               </span>
               <div>
-                <p className="text-xs font-semibold text-white">Digital Web Invites</p>
-                <p className="text-[11px] text-stone-400">Interactive music &amp; stories</p>
+                <p className="text-xs font-semibold text-white">{t.footer.trust1Title}</p>
+                <p className="text-[11px] text-stone-400">{t.footer.trust1Desc}</p>
               </div>
             </div>
             <div className="flex items-center gap-3">
@@ -38,8 +42,8 @@ export function Footer({
                 <CheckCircle2 className="h-4 w-4" />
               </span>
               <div>
-                <p className="text-xs font-semibold text-white">WhatsApp Guest Links</p>
-                <p className="text-[11px] text-stone-400">Personalised per guest</p>
+                <p className="text-xs font-semibold text-white">{t.footer.trust2Title}</p>
+                <p className="text-[11px] text-stone-400">{t.footer.trust2Desc}</p>
               </div>
             </div>
             <div className="flex items-center gap-3">
@@ -47,8 +51,8 @@ export function Footer({
                 <Shield className="h-4 w-4" />
               </span>
               <div>
-                <p className="text-xs font-semibold text-white">Live RSVP Headcount</p>
-                <p className="text-[11px] text-stone-400">Zero guest login needed</p>
+                <p className="text-xs font-semibold text-white">{t.footer.trust3Title}</p>
+                <p className="text-[11px] text-stone-400">{t.footer.trust3Desc}</p>
               </div>
             </div>
             <div className="flex items-center gap-3">
@@ -56,8 +60,8 @@ export function Footer({
                 <Award className="h-4 w-4" />
               </span>
               <div>
-                <p className="text-xs font-semibold text-white">Pay by Days Validity</p>
-                <p className="text-[11px] text-stone-400">Extend anytime later</p>
+                <p className="text-xs font-semibold text-white">{t.footer.trust4Title}</p>
+                <p className="text-[11px] text-stone-400">{t.footer.trust4Desc}</p>
               </div>
             </div>
           </div>
@@ -99,7 +103,7 @@ export function Footer({
           {/* Occasions */}
           <div>
             <h4 className="text-xs font-semibold uppercase tracking-wider text-amber-400">
-              Occasions
+              {t.footer.colOccasions}
             </h4>
             <ul className="mt-4 space-y-2 text-xs text-stone-400">
               <li>
@@ -138,37 +142,37 @@ export function Footer({
           {/* Studio & Company */}
           <div>
             <h4 className="text-xs font-semibold uppercase tracking-wider text-amber-400">
-              Studio
+              {t.footer.colStudio}
             </h4>
             <ul className="mt-4 space-y-2 text-xs text-stone-400">
               <li>
                 <Link href="/gallery" className="hover:text-stone-100 transition-colors">
-                  Template Gallery
+                  {t.footer.templateGallery}
                 </Link>
               </li>
               <li>
                 <Link href="/pricing" className="hover:text-stone-100 transition-colors">
-                  Pricing Plans
+                  {t.footer.pricingPlans}
                 </Link>
               </li>
               <li>
                 <Link href="/try/royal-elegance" className="hover:text-stone-100 transition-colors">
-                  Live Royal Preview
+                  {t.footer.livePreview}
                 </Link>
               </li>
               <li>
                 <Link href="/about" className="hover:text-stone-100 transition-colors">
-                  Our Story
+                  {t.footer.ourStory}
                 </Link>
               </li>
               <li>
                 <Link href="/contact" className="hover:text-stone-100 transition-colors">
-                  Help &amp; Contact
+                  {t.footer.helpContact}
                 </Link>
               </li>
               <li>
                 <Link href="/policies" className="hover:text-stone-100 transition-colors">
-                  Legal &amp; Policies
+                  {t.footer.legalPolicies}
                 </Link>
               </li>
             </ul>
@@ -177,32 +181,32 @@ export function Footer({
           {/* Account & Policies */}
           <div>
             <h4 className="text-xs font-semibold uppercase tracking-wider text-amber-400">
-              Account &amp; Legal
+              {t.footer.colAccount}
             </h4>
             <ul className="mt-4 space-y-2 text-xs text-stone-400">
               <li>
                 <Link href="/login" className="hover:text-stone-100 transition-colors">
-                  Host Sign In
+                  {t.footer.hostSignIn}
                 </Link>
               </li>
               <li>
                 <Link href="/register" className="hover:text-stone-100 transition-colors">
-                  Create Account
+                  {t.footer.createAccount}
                 </Link>
               </li>
               <li>
                 <Link href="/company" className="hover:text-stone-100 transition-colors">
-                  Event Planners / Agency
+                  {t.footer.agencyPlanners}
                 </Link>
               </li>
               <li>
                 <Link href="/affiliates" className="hover:text-stone-100 transition-colors text-[#BDA0F8]">
-                  Affiliate Partner Program
+                  {t.footer.affiliateProgram}
                 </Link>
               </li>
               <li>
                 <Link href="/dashboard" className="hover:text-stone-100 transition-colors">
-                  Host Dashboard
+                  {t.footer.hostDashboard}
                 </Link>
               </li>
             </ul>
@@ -213,7 +217,7 @@ export function Footer({
         {policies.length > 0 ? (
           <div className="mt-10 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-[#24075F]/70 pt-6 text-xs text-stone-400">
             <span className="font-semibold uppercase tracking-wider text-[11px] text-stone-500">
-              Policies:
+              {t.footer.policiesHeading}
             </span>
             {policies.map((p) => (
               <Link
@@ -252,9 +256,9 @@ export function Footer({
               </a>
             ) : null}
             <div className="flex items-center gap-1.5">
-              <span>Crafted with</span>
+              <span>{t.footer.craftedWith}</span>
               <Heart className="h-3.5 w-3.5 fill-[#BDA0F8] text-[#BDA0F8] inline" />
-              <span>for heartfelt celebrations</span>
+              <span>{t.footer.forCelebrations}</span>
             </div>
           </div>
         </div>

@@ -23,27 +23,34 @@ import {
   Receipt,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
-
-const NAV_ITEMS = [
-  { href: "/company", label: "Agency Overview & Workflow", icon: LayoutDashboard },
-  { href: "/company/editor", label: "Visual Invitation Studio", icon: Palette, badge: "Studio Editor" },
-  { href: "/company/invitations", label: "Client Bookings", icon: FolderKanban },
-  { href: "/company/team", label: "Team Members", icon: Users },
-  { href: "/company/subscription", label: "Subscription Plan", icon: CreditCard },
-  { href: "/dashboard/billing", label: "Billing & Invoices", icon: Receipt },
-  { href: "/company/settings", label: "Agency Settings", icon: Settings },
-];
+import { ALL_SUPPORTED_LOCALES, getMessages, type SupportedLocale } from "@/lib/i18n";
+import { LanguageSwitcher } from "@/components/public/LanguageSwitcher";
 
 export function CompanyShell({
   orgName = "Krishna Event Studio",
+  locale = "en",
+  enabledLocales = ALL_SUPPORTED_LOCALES,
   children,
 }: {
   orgName?: string;
+  locale?: SupportedLocale;
+  enabledLocales?: SupportedLocale[];
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
   const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const t = getMessages(locale).companyNav;
+
+  const NAV_ITEMS = [
+    { href: "/company", label: t.overview, icon: LayoutDashboard },
+    { href: "/company/editor", label: t.editor, icon: Palette, badge: "Studio Editor" },
+    { href: "/company/invitations", label: t.bookings, icon: FolderKanban },
+    { href: "/company/team", label: t.team, icon: Users },
+    { href: "/company/subscription", label: t.subscription, icon: CreditCard },
+    { href: "/dashboard/billing", label: t.billing, icon: Receipt },
+    { href: "/company/settings", label: t.settings, icon: Settings },
+  ];
 
   useEffect(() => {
     const id = requestAnimationFrame(() => setMobileOpen(false));
@@ -171,7 +178,13 @@ export function CompanyShell({
         </div>
 
         {/* Footer profile & Sign Out */}
-        <div className="border-t border-stone-200 pt-4">
+        <div className="border-t border-stone-200 pt-4 space-y-3">
+          <LanguageSwitcher
+            locale={locale}
+            enabledLocales={enabledLocales}
+            variant="sidebar"
+            label={t.languageLabel}
+          />
           <div className="flex items-center justify-between rounded-xl bg-stone-50 p-3 border border-stone-200">
             <div className="flex items-center gap-2.5 min-w-0 pr-2">
               <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-rose-100 text-rose-700 font-bold text-xs border border-rose-200">

@@ -23,32 +23,39 @@ import {
   Receipt,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
-
-const NAV_ITEMS = [
-  { href: "/dashboard/workspace", label: "Workspace", icon: Home },
-  { href: "/dashboard", label: "My Invitations", icon: Sparkles },
-  { href: "/dashboard/editor", label: "Visual Studio Editor", icon: Palette },
-  { href: "/dashboard/create", label: "Create Invitation", icon: PlusCircle },
-  { href: "/dashboard/custom-requests", label: "Request a Design", icon: Palette },
-  { href: "/dashboard/templates", label: "My Templates", icon: Library },
-  { href: "/dashboard/plan", label: "Plans & Pricing", icon: BarChart3 },
-  { href: "/dashboard/billing", label: "Billing & Invoices", icon: Receipt },
-  { href: "/community", label: "Explore Community", icon: Compass },
-  { href: "/dashboard/analytics", label: "Guest Analytics", icon: BarChart3 },
-  { href: "/dashboard/settings", label: "Account Settings", icon: Settings },
-];
+import { ALL_SUPPORTED_LOCALES, getMessages, type SupportedLocale } from "@/lib/i18n";
+import { LanguageSwitcher } from "@/components/public/LanguageSwitcher";
 
 export function HostDashboardShell({
   userEmail,
+  locale = "en",
+  enabledLocales = ALL_SUPPORTED_LOCALES,
   children,
 }: {
   userEmail?: string;
+  locale?: SupportedLocale;
+  enabledLocales?: SupportedLocale[];
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
   const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
+  const t = getMessages(locale).dashboardNav;
+
+  const NAV_ITEMS = [
+    { href: "/dashboard/workspace", label: t.workspace, icon: Home },
+    { href: "/dashboard", label: t.invitations, icon: Sparkles },
+    { href: "/dashboard/editor", label: t.editor, icon: Palette },
+    { href: "/dashboard/create", label: t.create, icon: PlusCircle },
+    { href: "/dashboard/custom-requests", label: t.customRequests, icon: Palette },
+    { href: "/dashboard/templates", label: t.templates, icon: Library },
+    { href: "/dashboard/plan", label: t.plan, icon: BarChart3 },
+    { href: "/dashboard/billing", label: t.billing, icon: Receipt },
+    { href: "/community", label: t.community, icon: Compass },
+    { href: "/dashboard/analytics", label: t.analytics, icon: BarChart3 },
+    { href: "/dashboard/settings", label: t.settings, icon: Settings },
+  ];
 
   useEffect(() => {
     const id = requestAnimationFrame(() => setMobileOpen(false));
@@ -162,15 +169,21 @@ export function HostDashboardShell({
             })}
           </nav>
 
-          {/* Quick link to Gallery */}
-          <div className="mt-6 pt-4 border-t border-[#F5F1FE]">
+          {/* Language + Quick link to Gallery */}
+          <div className="mt-6 pt-4 border-t border-[#F5F1FE] space-y-3">
+            <LanguageSwitcher
+              locale={locale}
+              enabledLocales={enabledLocales}
+              variant="sidebar"
+              label={t.languageLabel}
+            />
             <Link
               href="/gallery"
               className="flex items-center justify-between rounded-2xl bg-[#F5F1FE] p-3 border border-[#E5D9FC] text-xs font-semibold text-[#6520EE] hover:bg-[#EDE8F5] transition-colors"
             >
               <div className="flex items-center gap-2">
                 <Sparkles className="h-3.5 w-3.5 text-[#6520EE]" />
-                <span>Browse Design Gallery</span>
+                <span>{t.viewGallery}</span>
               </div>
               <ChevronRight className="h-3.5 w-3.5 text-[#6520EE]" />
             </Link>

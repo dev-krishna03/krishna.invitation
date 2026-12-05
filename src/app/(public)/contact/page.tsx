@@ -2,6 +2,8 @@ import { PublicPageShell } from "@/components/public/PublicPageShell";
 import { Reveal } from "@/components/motion/Reveal";
 import { ContactFormClient } from "@/components/public/ContactFormClient";
 import { getPublicSiteConfig } from "@/lib/public-site";
+import { getActiveRequestLocale } from "@/lib/i18n-server";
+import { getMessages } from "@/lib/i18n";
 import { Sparkles, Mail, MessageCircle, Clock, MapPin } from "lucide-react";
 
 export const dynamic = "force-dynamic";
@@ -13,6 +15,8 @@ export const metadata = {
 
 export default async function ContactPage() {
   const cfg = await getPublicSiteConfig();
+  const locale = await getActiveRequestLocale(cfg.defaultLocale);
+  const t = getMessages(locale).contact;
 
   return (
     <PublicPageShell>
@@ -21,14 +25,13 @@ export default async function ContactPage() {
           <div className="text-center max-w-2xl mx-auto">
             <div className="inline-flex items-center gap-2 rounded-full border border-amber-300/80 bg-amber-50 px-3.5 py-1 text-xs font-semibold text-amber-800">
               <Sparkles className="h-3.5 w-3.5 text-amber-600" />
-              <span>Host Support &amp; Inquiries</span>
+              <span>{t.badge}</span>
             </div>
             <h1 className="mt-4 font-serif text-3xl font-bold sm:text-5xl text-stone-900">
-              We&apos;re Here for Your Celebration
+              {t.heading}
             </h1>
             <p className="mt-3 text-xs sm:text-sm text-stone-600 leading-relaxed">
-              Have questions about customizing a design, corporate packages, or need assistance
-              setting up your invitations? Reach out to our concierge team.
+              {t.subtitle}
             </p>
           </div>
         </Reveal>
@@ -42,7 +45,7 @@ export default async function ContactPage() {
                   <Mail className="h-5 w-5" />
                 </span>
                 <div>
-                  <h3 className="font-serif font-bold text-stone-900">Email Support</h3>
+                  <h3 className="font-serif font-bold text-stone-900">{t.emailSupport}</h3>
                   <p className="text-xs text-stone-500">{cfg.supportEmail}</p>
                 </div>
               </div>
@@ -54,7 +57,7 @@ export default async function ContactPage() {
                   <MessageCircle className="h-5 w-5" />
                 </span>
                 <div>
-                  <h3 className="font-serif font-bold text-stone-900">WhatsApp Concierge</h3>
+                  <h3 className="font-serif font-bold text-stone-900">{t.whatsappConcierge}</h3>
                   <p className="text-xs text-stone-500">
                     {cfg.whatsappNumber} ({cfg.supportHours})
                   </p>
@@ -68,7 +71,7 @@ export default async function ContactPage() {
                   <Clock className="h-5 w-5" />
                 </span>
                 <div>
-                  <h3 className="font-serif font-bold text-stone-900">Turnaround Time</h3>
+                  <h3 className="font-serif font-bold text-stone-900">{t.turnaroundTime}</h3>
                   <p className="text-xs text-stone-500">{cfg.responseTimeText}</p>
                 </div>
               </div>
@@ -81,7 +84,7 @@ export default async function ContactPage() {
                     <MapPin className="h-5 w-5" />
                   </span>
                   <div>
-                    <h3 className="font-serif font-bold text-stone-900">Studio Office</h3>
+                    <h3 className="font-serif font-bold text-stone-900">{t.studioOffice}</h3>
                     <p className="text-xs text-stone-500">{cfg.officeAddress}</p>
                   </div>
                 </div>
@@ -91,7 +94,7 @@ export default async function ContactPage() {
 
           {/* Right Form Column */}
           <div className="md:col-span-7">
-            <ContactFormClient />
+            <ContactFormClient locale={locale} />
           </div>
         </div>
       </main>

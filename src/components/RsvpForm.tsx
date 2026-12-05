@@ -2,21 +2,25 @@
 
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { getMessages, type SupportedLocale } from "@/lib/i18n";
 
 type Props = {
   slug: string;
   guestSlug?: string;
   prefilledName?: string;
+  locale?: SupportedLocale;
 };
 
-const choices = [
-  { value: "ACCEPTED", label: "Joyfully", emoji: "🎉" },
-  { value: "MAYBE", label: "Maybe", emoji: "🤔" },
-  { value: "DECLINED", label: "Decline", emoji: "💔" },
-] as const;
-
-export function RsvpForm({ slug, guestSlug, prefilledName }: Props) {
+export function RsvpForm({ slug, guestSlug, prefilledName, locale = "en" }: Props) {
   const reduce = useReducedMotion();
+  const t = getMessages(locale).invite;
+
+  const choices = [
+    { value: "ACCEPTED", label: t.joyfully, emoji: "🎉" },
+    { value: "MAYBE", label: t.maybe, emoji: "🤔" },
+    { value: "DECLINED", label: t.declined, emoji: "💔" },
+  ] as const;
+
   const [name, setName] = useState(prefilledName ?? "");
   const [message, setMessage] = useState("");
   const [plus, setPlus] = useState(0);
@@ -71,8 +75,8 @@ export function RsvpForm({ slug, guestSlug, prefilledName }: Props) {
             >
               ✓
             </motion.div>
-            <h3 className="mt-4 text-xl font-semibold">Thank you!</h3>
-            <p className="mt-2 text-sm">Your RSVP is recorded.</p>
+            <h3 className="mt-4 text-xl font-semibold">{t.rsvpThankYou}</h3>
+            <p className="mt-2 text-sm">{t.rsvpRecorded}</p>
           </motion.div>
         ) : (
           <motion.div
@@ -82,22 +86,22 @@ export function RsvpForm({ slug, guestSlug, prefilledName }: Props) {
             viewport={{ once: true, amount: 0.3 }}
             className="mx-auto max-w-md"
           >
-            <h2 className="text-center text-2xl font-semibold">RSVP</h2>
+            <h2 className="text-center text-2xl font-semibold">{t.rsvpTitle}</h2>
             <div className="mt-6 space-y-3">
               <input
-                placeholder="Your name"
+                placeholder={t.yourName}
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 className="w-full rounded-md border px-3 py-2 outline-none transition focus:border-black"
               />
               <textarea
-                placeholder="A message to the hosts (optional)"
+                placeholder={t.messageOptional}
                 value={message}
                 onChange={(e) => setMessage(e.target.value)}
                 className="h-24 w-full rounded-md border px-3 py-2 outline-none transition focus:border-black"
               />
               <label className="block text-sm">
-                Plus-ones:
+                {t.additionalGuests}:
                 <input
                   type="number"
                   min={0}
@@ -111,12 +115,17 @@ export function RsvpForm({ slug, guestSlug, prefilledName }: Props) {
                 {choices.map((c) => (
                   <motion.button
                     key={c.value}
+                    type="button"
                     onClick={() => setStatus(c.value)}
                     whileHover={{ y: -2 }}
                     whileTap={{ scale: 0.97 }}
-                    animate={status === c.value ? { backgroundColor: "#000", color: "#fff" } : { backgroundColor: "#fff", color: "#000" }}
+                    animate={
+                      status === c.value
+                        ? { backgroundColor: "#000", color: "#fff" }
+                        : { backgroundColor: "#fff", color: "#000" }
+                    }
                     transition={{ duration: 0.2 }}
-                    className="rounded-md border py-2 text-sm"
+                    className="rounded-md border px-1 py-2 text-xs sm:text-sm"
                   >
                     <span className="mr-1">{c.emoji}</span>
                     {c.label}
@@ -136,6 +145,7 @@ export function RsvpForm({ slug, guestSlug, prefilledName }: Props) {
                 </motion.p>
               )}
               <motion.button
+                type="button"
                 onClick={submit}
                 disabled={!name || status === "PENDING" || submitting}
                 whileTap={!submitting ? { scale: 0.98 } : undefined}
@@ -147,7 +157,7 @@ export function RsvpForm({ slug, guestSlug, prefilledName }: Props) {
                   animate={{ opacity: 1, y: 0 }}
                   className="inline-block"
                 >
-                  {submitting ? "Sending…" : "Submit RSVP"}
+                  {submitting ? t.submittingRsvp : t.submitRsvp}
                 </motion.span>
               </motion.button>
             </div>

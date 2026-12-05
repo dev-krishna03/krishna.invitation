@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   User,
   Mail,
@@ -29,6 +30,7 @@ export function AccountSettingsEditor({
   };
   orgName: string | null;
 }) {
+  const router = useRouter();
   const [name, setName] = useState(initialUser.name);
   const [locale, setLocale] = useState(initialUser.locale || "en");
   const [currency, setCurrency] = useState(initialUser.preferred_currency || "INR");
@@ -54,6 +56,7 @@ export function AccountSettingsEditor({
       const json = (await res.json()) as { error?: string };
       if (!res.ok) throw new Error(json.error || "Failed to update settings");
       setSavedMsg("Account preferences saved.");
+      router.refresh();
     } catch (e) {
       setErrMsg(e instanceof Error ? e.message : "Failed to save");
     } finally {

@@ -4,6 +4,9 @@ import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { PublicPageShell } from "@/components/public/PublicPageShell";
 import { MarkdownContent } from "@/components/public/MarkdownContent";
+import { getPublicSiteConfig } from "@/lib/public-site";
+import { getActiveRequestLocale } from "@/lib/i18n-server";
+import { getMessages } from "@/lib/i18n";
 
 export const dynamic = "force-dynamic";
 
@@ -25,8 +28,14 @@ export async function generateMetadata({
 
 export default async function PolicyPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const policy = await prisma.policy.findUnique({ where: { slug } });
+  const [policy, cfg] = await Promise.all([
+    prisma.policy.findUnique({ where: { slug } }),
+    getPublicSiteConfig(),
+  ]);
   if (!policy || !policy.is_published) notFound();
+
+  const locale = await getActiveRequestLocale(cfg.defaultLocale);
+  const t = getMessages(locale).policies;
 
   const otherPolicies = await prisma.policy.findMany({
     where: { is_published: true, NOT: { slug } },
@@ -38,9 +47,9 @@ export default async function PolicyPage({ params }: { params: Promise<{ slug: s
     <PublicPageShell>
       <main className="mx-auto max-w-3xl px-6 py-12">
         <nav className="text-xs text-stone-500">
-          <Link href="/" className="hover:text-stone-900">Home</Link>
+          <Link href="/" className="hover:text-stone-900">{t.home}</Link>
           <span className="mx-1 text-stone-300">/</span>
-          <Link href="/policies" className="hover:text-stone-900">Policies</Link>
+          <Link href="/policies" className="hover:text-stone-900">{t.policies}</Link>
           <span className="mx-1 text-stone-300">/</span>
           <span>{policy.title}</span>
         </nav>
@@ -49,7 +58,7 @@ export default async function PolicyPage({ params }: { params: Promise<{ slug: s
           <h1 className="font-serif text-3xl font-bold text-stone-900">{policy.title}</h1>
           {policy.summary ? <p className="mt-2 text-sm text-stone-600">{policy.summary}</p> : null}
           <p className="mt-2 text-xs text-stone-400">
-            Version {policy.version} · Effective {policy.effective_at.toISOString().slice(0, 10)}
+            {t.version} {policy.version} · {t.effective} {policy.effective_at.toISOString().slice(0, 10)}
           </p>
         </header>
 
@@ -60,7 +69,7 @@ export default async function PolicyPage({ params }: { params: Promise<{ slug: s
         {otherPolicies.length > 0 ? (
           <aside className="mt-12 rounded-2xl border border-stone-200 bg-stone-50 p-4">
             <p className="text-[11px] font-bold uppercase tracking-wide text-stone-500">
-              Other Published Policies
+              {t.otherPolicies}
             </p>
             <ul className="mt-2 flex flex-wrap gap-2">
               {otherPolicies.map((p) => (

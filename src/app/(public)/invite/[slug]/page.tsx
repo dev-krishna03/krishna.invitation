@@ -6,8 +6,12 @@ import { getTemplate } from "@/templates/registry";
 import { RsvpForm } from "@/components/RsvpForm";
 import { EventEndedView } from "@/components/invite/EventEndedView";
 import { GuestExtrasSuite } from "@/components/invite/GuestExtrasSuite";
+import { LanguageSwitcher } from "@/components/public/LanguageSwitcher";
+import { getActiveRequestLocale } from "@/lib/i18n-server";
+import { LOCALE_META, normalizeLocale } from "@/lib/i18n";
 
 type Params = Promise<{ slug: string }>;
+type SearchParams = Promise<{ lang?: string }>;
 
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const { slug } = await params;
@@ -19,8 +23,14 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   };
 }
 
-export default async function InvitePage({ params }: { params: Params }) {
-  const { slug } = await params;
+export default async function InvitePage({
+  params,
+  searchParams,
+}: {
+  params: Params;
+  searchParams: SearchParams;
+}) {
+  const [{ slug }, query] = await Promise.all([params, searchParams]);
   const invitation = await prisma.invitation.findUnique({
     where: { slug },
     include: {
@@ -83,10 +93,24 @@ export default async function InvitePage({ params }: { params: Params }) {
     created_at: w.created_at.toISOString(),
   }));
 
+  const cookieLocale = await getActiveRequestLocale(normalizeLocale(invitation.locale));
+  const effectiveLocale = query.lang
+    ? normalizeLocale(query.lang, cookieLocale)
+    : cookieLocale;
+
   return (
-    <div className={invitation.is_protected ? "select-none" : ""}>
-      <Component data={data} mapApiKey={mapApiKey} locale={invitation.locale} />
-      <RsvpForm slug={slug} />
+    <div
+      lang={effectiveLocale}
+      className={`${invitation.is_protected ? "select-none " : ""}${LOCALE_META[effectiveLocale].fontHintClass}`}
+    >
+      <div className="bg-[#12042F] px-4 py-2 text-white">
+        <div className="mx-auto flex max-w-5xl items-center justify-between gap-3">
+          <span className="text-xs font-medium text-white/80 truncate">{invitation.title}</span>
+          <LanguageSwitcher locale={effectiveLocale} variant="pills" />
+        </div>
+      </div>
+      <Component data={data} mapApiKey={mapApiKey} locale={effectiveLocale} />
+      <RsvpForm slug={slug} locale={effectiveLocale} />
       <GuestExtrasSuite
         invitationId={invitation.id}
         slug={slug}
@@ -96,6 +120,7 @@ export default async function InvitePage({ params }: { params: Params }) {
         initialWishes={formattedWishes}
         giftUpiId={invitation.gift_upi_id}
         giftNotes={invitation.gift_notes}
+        initialLocale={effectiveLocale}
       />
     </div>
   );
