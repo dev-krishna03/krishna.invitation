@@ -400,7 +400,21 @@ CREATE POLICY "policies_admin_all" ON public.policies
 -- ---- site_settings ----
 DROP POLICY IF EXISTS "site_settings_select_public" ON public.site_settings;
 CREATE POLICY "site_settings_select_public" ON public.site_settings
-  FOR SELECT USING (true);
+  FOR SELECT USING (
+    key NOT LIKE 'billing_profile:%'
+    OR key = ('billing_profile:' || auth.uid()::text)
+    OR public.is_super_admin()
+  );
+DROP POLICY IF EXISTS "site_settings_own_billing_write" ON public.site_settings;
+CREATE POLICY "site_settings_own_billing_write" ON public.site_settings
+  FOR ALL USING (
+    auth.uid() IS NOT NULL
+    AND key = ('billing_profile:' || auth.uid()::text)
+  )
+  WITH CHECK (
+    auth.uid() IS NOT NULL
+    AND key = ('billing_profile:' || auth.uid()::text)
+  );
 DROP POLICY IF EXISTS "site_settings_admin_write" ON public.site_settings;
 CREATE POLICY "site_settings_admin_write" ON public.site_settings
   FOR ALL USING (public.is_super_admin()) WITH CHECK (public.is_super_admin());
